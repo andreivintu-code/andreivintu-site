@@ -60,6 +60,17 @@ h2 { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .08em; color:
 
 .photo { position: relative; border-radius: 14px; overflow: hidden; background: var(--panel); aspect-ratio: 4 / 3; max-width: 100%; }
 .photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo .ovl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.photo.tap { outline: 3px solid var(--accent); outline-offset: -3px; }
+.photo.tap img { cursor: crosshair; }
+.blist { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.blist li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.blist .brow { margin-left: auto; }
+.blist .muted { color: var(--muted); font-size: 13px; }
+.bv { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 8px; }
+.bv.good { background: var(--good-soft); color: var(--good); }
+.bv.warn { background: var(--warn-soft); color: var(--warn); }
+.bv.bad { background: var(--warn-soft); color: #c0392b; }
 .photo .cap { position: absolute; inset: 0 0 auto 0; display: flex; justify-content: space-between; padding: 5px 10px; font-size: 11px; font-weight: 800; color: #F2F4F7; background: rgba(20,22,26,.6); }
 .lightsel { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--muted); min-height: 44px; }
 .lightsel select { font: inherit; font-weight: 600; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; min-height: 40px; padding: 0 8px; }
@@ -303,6 +314,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     const c = document.createElement('canvas'); c.width = 640; c.height = 480;
     const g = c.getContext('2d');
     g.fillStyle = '#C9CDD3'; g.fillRect(0, 0, 640, 480);
+    const sh = S.demoShift ? [Math.round((Math.random() - .5) * 40), Math.round((Math.random() - .5) * 30)] : [0, 0]; g.translate(sh[0], sh[1]);
     g.fillStyle = '#B9BEC6'; g.fillRect(40, 60, 560, 360);
     g.fillStyle = '#1B1E22'; g.fillRect(90, 110, 240, 110);
     g.fillStyle = '#FF5A4E'; g.font = 'bold 72px monospace'; g.textAlign = 'center'; g.fillText(String(S.demoValue).padStart(2, '0'), 210, 192);
@@ -314,6 +326,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       g.fillStyle = '#F7F8FA'; g.beginPath(); g.arc(130 + i * 110, 320, 34, 0, Math.PI * 2); g.fill();
       g.fillStyle = '#3A3F45'; g.font = 'bold 18px sans-serif'; g.fillText(t, 130 + i * 110, 378);
     });
+    g.setTransform(1, 0, 0, 1, 0, 0); S.demoShift = true;
     g.fillStyle = 'rgba(0,0,0,.35)'; g.font = 'bold 16px sans-serif'; g.textAlign = 'left'; g.fillText('DEMO CAMERA', 52, 448);
     return c.toDataURL('image/jpeg', 0.8);
   }
@@ -358,7 +371,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         const h = t[1]; ensureBoard(h);
         S.devices.filter(d => d.host === h && !(d.servo > 1)).forEach(d => d.camera = true);
         if (lastPhoto[h] && lastPhoto[h].startsWith('blob:')) URL.revokeObjectURL(lastPhoto[h]);
-        lastPhoto[h] = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' })); lastPhoto[h + '_t'] = now(); checkDark(h, lastPhoto[h]);
+        lastPhoto[h] = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' })); lastPhoto[h + '_t'] = now(); checkDark(h, lastPhoto[h]); { const dd = S.devices.find(x => x.id === h || x.host === h); if (dd && (BTN[dd.host] || []).length) findButtons(dd).then(redrawSoon); }
         (photoWait[h] || []).forEach(f => f(lastPhoto[h])); photoWait[h] = [];
         save(); redrawSoon(); return;
       }
@@ -579,6 +592,117 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   }
   const lightCtl = d => cloud && d.camera ? `<label class="lightsel">Light <select data-light="${esc(d.host)}" aria-label="Light for the eye of ${esc(d.name)}">${LIGHT_OPTS.map(([v, t]) => `<option value="${v}" ${(LIGHT[d.host] || 'photo') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : '<span></span>';
   const darkNote = d => DARK[d.host] ? `<p class="note darknote">Too dark to see. ${(LIGHT[d.host] || 'off') === 'off' ? 'Set Light to <b>With photo</b> (needs the white light on D5).' : 'The light is set, but the photo is still dark: check the LEDs on D5.'}</p>` : '';
+
+  // ---------- button recognition: teach by tapping, find by looking (8 Dec 2026) ----------
+  // A taught button = a greyscale crop of the photo around the tapped point (with its labels and neighbours).
+  // On every new photo the crop is searched again by normalised cross-correlation; the result shows
+  // where the button is now and how far it moved from where it was taught. No arm movement yet.
+  const BTN = store.get('buttons', {});     // host -> [{name, cx, cy, tw, th, tpl (base64 grey), W, H, angle, at}]
+  const FOUND = {};                         // host -> [{x, y, score}] for the current photo
+  const WW = 200, TS = 48;                  // working width of the grey image, template size (px at WW)
+  const UI = { teach: null, pending: null, busy: false };
+  async function greyOf(url) {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const W = WW, H = Math.round(WW * img.naturalHeight / img.naturalWidth);
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data;   // throws if the photo is from another origin
+    const px = new Float32Array(W * H);
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) px[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    return { W, H, px, nw: img.naturalWidth, nh: img.naturalHeight };
+  }
+  const b64of = a => { let s = ''; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); };
+  const ofb64 = s => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+  function cropTpl(G, cx, cy) {
+    const x0 = Math.max(0, Math.min(G.W - TS, Math.round(cx - TS / 2))), y0 = Math.max(0, Math.min(G.H - TS, Math.round(cy - TS / 2)));
+    const t = new Uint8Array(TS * TS);
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) t[y * TS + x] = Math.round(G.px[(y0 + y) * G.W + x0 + x]);
+    return { tpl: b64of(t), ox: cx - x0, oy: cy - y0 };   // ox, oy: button centre inside the crop
+  }
+  // Match of template t (Z x Z) in grey image G. Score = normalised cross-correlation (-1..1).
+  // Picks the best candidate with a small penalty for distance from the taught point (px, py), because the
+  // arm arrives near the taught pose; flags a look-alike when another place scores almost as well.
+  function matchTpl(G, t, Z, px, py) {
+    const n = Z * Z; let tm = 0; for (let i = 0; i < n; i++) tm += t[i]; tm /= n;
+    const tz = new Float32Array(n); let tv = 0; for (let i = 0; i < n; i++) { tz[i] = t[i] - tm; tv += tz[i] * tz[i]; }
+    if (tv < 1) return { x: 0, y: 0, score: 0, alike: false };
+    const W = G.W, H = G.H, I = G.px, S1 = new Float64Array((W + 1) * (H + 1)), S2 = new Float64Array((W + 1) * (H + 1));
+    for (let y = 0; y < H; y++) { let r1 = 0, r2 = 0; for (let x = 0; x < W; x++) { const v = I[y * W + x]; r1 += v; r2 += v * v;
+      S1[(y + 1) * (W + 1) + x + 1] = S1[y * (W + 1) + x + 1] + r1; S2[(y + 1) * (W + 1) + x + 1] = S2[y * (W + 1) + x + 1] + r2; } }
+    const box = (A, x, y) => A[(y + Z) * (W + 1) + x + Z] - A[y * (W + 1) + x + Z] - A[(y + Z) * (W + 1) + x] + A[y * (W + 1) + x];
+    const NX = W - Z + 1, NY = H - Z + 1, map = new Float32Array(NX * NY).fill(-2);
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+      const s1 = box(S1, x, y), s2 = box(S2, x, y), iv = s2 - s1 * s1 / n; if (iv < 1) continue;
+      let cr = 0; for (let ty = 0; ty < Z; ty++) { const row = (y + ty) * W + x, tr = ty * Z; for (let tx = 0; tx < Z; tx++) cr += tz[tr + tx] * I[row + tx]; }
+      map[y * NX + x] = cr / Math.sqrt(tv * iv);
+    }
+    let best = null, be = -9;
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+      const sc = map[y * NX + x]; if (sc < -1) continue;
+      const d = Math.hypot(x - px, y - py) / W, e = sc - 0.3 * d;          // nearer wins between look-alikes
+      if (e > be) { be = e; best = { x, y, score: sc }; }
+    }
+    if (!best) return { x: 0, y: 0, score: 0, alike: false };
+    // Close call: somewhere else (a look-alike) scores almost as well, distance penalty included.
+    let second = -9;
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+      const sc = map[y * NX + x]; if (sc < -1 || Math.hypot(x - best.x, y - best.y) <= Z * 0.6) continue;
+      second = Math.max(second, sc - 0.3 * Math.hypot(x - px, y - py) / W);
+    }
+    return { ...best, alike: second >= be - 0.02 };
+  }
+  async function findButtons(d) {
+    const list = BTN[d.host] || [], ph = lastPhoto[d.id];
+    if (!list.length || !ph) { FOUND[d.host] = []; return; }
+    try {
+      const G = await greyOf(ph);
+      FOUND[d.host] = list.map(b => { const Z = b.tw || 36, m = matchTpl(G, ofb64(b.tpl), Z, b.cx - b.ox, b.cy - b.oy); return { x: m.x + b.ox, y: m.y + b.oy, score: m.score, alike: m.alike, W: G.W, H: G.H }; });
+    } catch (e) { FOUND[d.host] = []; toast('This photo cannot be read here (other address)'); }
+  }
+  const verdictOf = sc => sc >= 0.75 ? ['found', 'good'] : sc >= 0.5 ? ['unsure', 'warn'] : ['not found', 'bad'];
+  // Map a tap on the photo (object-fit: cover) to working-image coordinates.
+  function tapToWork(img, ev, W) {
+    const r = img.getBoundingClientRect(), nw = img.naturalWidth, nh = img.naturalHeight, sc = Math.max(r.width / nw, r.height / nh);
+    const x = (ev.clientX - r.left - (r.width - nw * sc) / 2) / sc, y = (ev.clientY - r.top - (r.height - nh * sc) / 2) / sc;
+    return { x: x * W / nw, y: y * W / nw };
+  }
+  function overlay(d) {
+    const list = BTN[d.host] || [], f = FOUND[d.host] || [], ph = lastPhoto[d.id];
+    if (!ph || (!list.length && !UI.pending)) return '';
+    const W = WW, H = (list[0] && list[0].H) || (f[0] && f[0].H) || 150;
+    let g = '';
+    list.forEach((b, i) => {
+      g += `<circle cx="${b.cx}" cy="${b.cy}" r="7" fill="none" stroke="#fff" stroke-width="1.2" stroke-dasharray="2 2" opacity=".8"/>`;
+      const m = f[i]; if (!m) return; let [, cls] = verdictOf(m.score); if (m.alike && cls === 'good') cls = 'warn';
+      const col = cls === 'good' ? '#2fd37a' : cls === 'warn' ? '#ffb020' : '#ff5a4e';
+      g += `<line x1="${b.cx}" y1="${b.cy}" x2="${m.x}" y2="${m.y}" stroke="${col}" stroke-width="1"/><circle cx="${m.x}" cy="${m.y}" r="9" fill="none" stroke="${col}" stroke-width="2"/>
+        <text x="${m.x + 11}" y="${m.y + 3}" font-size="8" font-weight="800" fill="${col}" stroke="#000" stroke-width=".4" paint-order="stroke">${esc(b.name)}</text>`;
+    });
+    if (UI.pending && UI.pending.dev === d.id) g += `<circle cx="${UI.pending.x}" cy="${UI.pending.y}" r="9" fill="none" stroke="#4da3ff" stroke-width="2"/><rect x="${UI.pending.x - TS / 2}" y="${UI.pending.y - TS / 2}" width="${TS}" height="${TS}" fill="none" stroke="#4da3ff" stroke-width="1" stroke-dasharray="3 2"/>`;
+    return `<svg class="ovl" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g}</svg>`;
+  }
+  function buttonsCard(d) {
+    const list = BTN[d.host] || [], f = FOUND[d.host] || [], ph = lastPhoto[d.id];
+    const rows = list.map((b, i) => {
+      const m = f[i]; let res = '<span class="muted">no search yet</span>';
+      if (m) { let [v, cls] = verdictOf(m.score); if (m.alike && cls === 'good') { v = 'look-alike nearby'; cls = 'warn'; } const dx = Math.round((m.x - b.cx) / b.W * 100), dy = Math.round((m.y - b.cy) / b.W * 100);
+        const mv = Math.abs(dx) + Math.abs(dy) <= 1 ? 'same place as taught' : `moved ${Math.abs(dx)} % ${dx >= 0 ? 'right' : 'left'}, ${Math.abs(dy)} % ${dy >= 0 ? 'down' : 'up'}`;
+        res = `<span class="bv ${cls}">${v} · ${m.score.toFixed(2)}</span> <span class="muted">${cls === 'bad' ? '' : mv}</span>`; }
+      return `<li><b>${esc(b.name)}</b> ${res}<span class="brow"><button class="btn small" data-bdel="${i}" aria-label="Delete ${esc(b.name)}">Delete</button></span></li>`;
+    }).join('');
+    const pend = UI.pending && UI.pending.dev === d.id
+      ? `<div class="field"><label for="bname">Name of this button</label><input type="text" id="bname" maxlength="40" placeholder="e.g. Boiler ON" autocomplete="off"></div>
+         <div class="btns"><button class="btn primary" id="bsave">Save button</button><button class="btn" id="bcancel">Cancel</button></div>`
+      : '';
+    const tapping = UI.teach === d.id && !UI.pending;
+    return `<section class="card" aria-label="Buttons">
+      <h2>Buttons</h2>
+      <p class="note">Teach a button by tapping it on the photo. On every new photo the annex looks for it again and shows where it is now. Pressing by recognition comes next; for now this only finds.</p>
+      ${!ph ? '<p class="note">Take a photo first.</p>' : ''}
+      ${list.length ? `<ul class="blist">${rows}</ul>` : ''}
+      ${pend}
+      ${!pend ? `<div class="btns">${ph ? `<button class="btn ${tapping ? 'primary' : ''}" id="bteach">${tapping ? 'Tap the button on the photo…' : 'Teach a button'}</button>` : '<span></span>'}${list.length && ph ? `<button class="btn" id="bfind" ${UI.busy ? 'disabled' : ''}>${UI.busy ? 'Looking…' : 'Find on this photo'}</button>` : '<span></span>'}</div>` : ''}
+    </section>`;
+  }
   function modePill() {
     if (S.demo) return '<span class="pill p-info"><span class="dot"></span>Demo</span>';
     if (!cloud) return '<span class="pill p-good"><span class="dot"></span>Local</span>';
@@ -675,6 +799,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         ${li(seen.bat ? 'on' : 'wait', 'Battery reading', 'voltage and % every 30 s through the D4 divider')}
         ${li(seen.photo ? 'on' : 'wait', 'Eye', 'photo on request, 800 × 600, sent through the cloud')}
         ${li(LIGHT[h] ? 'on' : 'next', 'Light for the eye', 'white LEDs on D5, on with the photo, on or off; set under the photo; dark photos are flagged')}
+        ${li((BTN[h] || []).length ? 'on' : 'next', 'Buttons by recognition', 'teach by tapping on the photo, found again on every new photo; pressing by recognition next')}
         ${li('on', 'Joints', 'J1–J3 smooth moves of 0.6–0.8 s, J4 finger roll; motors switch off 2 s after a move')}
         ${li(seen.online ? 'on' : 'wait', 'Cloud link', 'EMQX in Frankfurt over TLS; the broker reports offline the moment it drops')}
         ${li('next', 'Sleep mode', 'deep sleep, wakes every 30 s for waiting commands; Wake up button for 5 min of instant response')}
@@ -782,12 +907,13 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     const d = dev(S.current); const st = S.status[d.id]; const v = S.angle[d.id] || 0;
     const ph = lastPhoto[d.id];
     const photo = d.camera || S.demo
-      ? `<section class="photo" aria-label="Photo from the eye">${ph ? `<img src="${esc(ph)}" alt="Latest photo from the eye">` : '<div class="empty">No photo yet. Tap Take photo.</div>'}
-         <div class="cap"><span>EYE · SNAPSHOT</span><span id="snapTime">${esc(lastPhoto[d.id + '_t'] || '')}</span></div></section>
+      ? `<section class="photo${UI.teach === d.id && !UI.pending ? ' tap' : ''}" aria-label="Photo from the eye">${ph ? `<img src="${esc(ph)}" alt="Latest photo from the eye" id="eyeimg">` : '<div class="empty">No photo yet. Tap Take photo.</div>'}${overlay(d)}
+         <div class="cap"><span>${UI.teach === d.id && !UI.pending ? 'TAP THE BUTTON' : 'EYE · SNAPSHOT'}</span><span id="snapTime">${esc(lastPhoto[d.id + '_t'] || '')}</span></div></section>
          ${darkNote(d)}<div class="btns"><button class="btn small" id="snap">Take photo</button>${!S.demo && !cloud ? `<a class="btn small" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="http://${esc(d.host)}:8080" target="_blank" rel="noopener">Live view for aiming</a>` : lightCtl(d)}</div>`
       : `<div class="card"><p class="note">This annex has no eye. Pair it with the test plate eye for photo proof.</p></div>`;
     return `<header class="top"><p class="eyebrow">${esc(d.host)}</p><div class="row"><h1>${esc(d.name)}</h1><span class="panel-head">${batt(st)}${pill(st)}</span></div></header>
       ${photo}
+      ${d.camera || S.demo ? buttonsCard(d) : ''}
       <section class="card" aria-label="Finger">
         <h2>Finger</h2>
         <div class="slider"><label for="angle">Servo position <output id="angleOut">${v}</output></label>
@@ -1054,7 +1180,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   // ---------- flows ----------
   async function takePhoto(d) {
     const p = await snapshot(d);
-    if (p) { lastPhoto[d.id] = p; lastPhoto[d.id + '_t'] = now(); }
+    if (p) { lastPhoto[d.id] = p; lastPhoto[d.id + '_t'] = now(); await findButtons(d); }
     render();
   }
   async function proof(d) {
@@ -1093,6 +1219,20 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       v.querySelector('#press').onclick = async () => { const res = await testPress(d); addLog({ what: d.name + ': test press', result: res }); toast(res === 'offline' ? 'Annex not reachable' : 'Pressed'); if (S.demo && d.camera) takePhoto(d); };
       v.querySelector('#proof').onclick = () => d.confirm ? confirmSheet(d, () => proof(d)) : proof(d);
       const s = v.querySelector('#snap'); if (s) s.onclick = () => takePhoto(d);
+      const bt = v.querySelector('#bteach'); if (bt) bt.onclick = () => { UI.teach = UI.teach === d.id ? null : d.id; UI.pending = null; render(); };
+      const im = v.querySelector('#eyeimg');
+      if (im && UI.teach === d.id && !UI.pending) im.onclick = ev => { const p = tapToWork(im, ev, WW); UI.pending = { dev: d.id, x: Math.round(p.x), y: Math.round(p.y) }; render(); const n = document.getElementById('bname'); if (n) n.focus(); };
+      const bc = v.querySelector('#bcancel'); if (bc) bc.onclick = () => { UI.pending = null; UI.teach = null; render(); };
+      const bsv = v.querySelector('#bsave'); if (bsv) bsv.onclick = async () => {
+        const name = (v.querySelector('#bname').value || '').trim() || 'Button ' + ((BTN[d.host] || []).length + 1);
+        try {
+          const G = await greyOf(lastPhoto[d.id]); const c = cropTpl(G, UI.pending.x, UI.pending.y);
+          (BTN[d.host] = BTN[d.host] || []).push({ name, cx: UI.pending.x, cy: UI.pending.y, tw: TS, th: TS, tpl: c.tpl, ox: c.ox, oy: c.oy, W: G.W, H: G.H, angle: S.angle[d.id] ?? null, at: now() });
+          store.set('buttons', BTN); UI.pending = null; UI.teach = null; await findButtons(d); render(); toast('Saved: ' + name);
+        } catch (e) { toast('This photo cannot be read here (other address)'); }
+      };
+      const bf = v.querySelector('#bfind'); if (bf) bf.onclick = async () => { UI.busy = true; render(); await findButtons(d); UI.busy = false; render(); };
+      v.querySelectorAll('[data-bdel]').forEach(b => b.onclick = () => { const i = +b.dataset.bdel; const nm = BTN[d.host][i].name; BTN[d.host].splice(i, 1); (FOUND[d.host] || []).splice(i, 1); store.set('buttons', BTN); render(); toast('Deleted: ' + nm); });
       v.querySelector('#recheck').onclick = async () => { S.status[d.id] = null; render(); await ping(d); render(); };
       const bs = v.querySelector('#bstart'); if (bs) bs.onclick = () => { BSTART[d.id] = Date.now(); store.set('battstart', BSTART); const st = S.status[d.id]; if (st && st.bat != null) { BLOG[d.id] = BLOG[d.id] || []; BLOG[d.id].push([Date.now(), st.bat]); store.set('battlog', BLOG); } render(); toast('New count started'); };
       v.querySelectorAll('[data-verdict]').forEach(b => b.onclick = () => {
