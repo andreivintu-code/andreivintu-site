@@ -190,6 +190,39 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .ctls-multi .note { display: none; }
 .servo-label { font-size: 12px; font-weight: 800; color: var(--fg); }
 .posrow { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Finger annex, landscape: photo | functions | arrow cross + positions */
+.fwide { display: grid; gap: 12px; grid-template-columns: 1fr; padding: 12px; }
+.fwide .photo { aspect-ratio: 4 / 3; height: auto; border-radius: 12px; }
+.fw-fn { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.fw-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.fw-head .linkname { font-size: 15px; }
+.btn.fn { min-height: 48px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 10px; font-size: 12px; font-weight: 700; }
+.btn.fn span { font-size: 18px; line-height: 1; }
+.fw-fn .lightsel { flex-direction: column; gap: 2px; min-height: 0; font-size: 11px; }
+.fw-fn .lightsel select { min-height: 36px; font-size: 12px; width: 100%; padding: 0 4px; }
+.fw-ctl { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cross { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 200px; width: 100%; margin: 0 auto; }
+.cross > * { aspect-ratio: 1; }
+.btn.jog { min-height: 0; padding: 0; font-size: 22px; font-weight: 800; display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
+.btn.jog.step { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.btn.jog.small { width: 44px; height: 40px; font-size: 16px; }
+.jrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.jrow span { margin-left: 4px; }
+.jread { margin: 0; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.jread b { color: var(--fg); }
+.fw-pos h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.poslist { display: flex; flex-direction: column; gap: 6px; }
+.poslist .btn.pos { justify-content: flex-start; width: 100%; }
+.fw-admin { margin-top: 10px; }
+@media (min-width: 900px) {
+  .app.wide:has(.fwide) { max-width: 1400px; }
+  .fwide { grid-template-columns: minmax(0, 2fr) 112px minmax(240px, 0.85fr); align-items: start; }
+  .fw-fn { flex-direction: column; flex-wrap: nowrap; align-items: stretch; }
+  .fw-head { flex-direction: column; align-items: stretch; gap: 6px; }
+  .fw-head .panel-head { flex-wrap: wrap; justify-content: center; }
+  .btn.fn { width: 100%; min-height: 64px; }
+  .fwide .photo { max-height: calc(100vh - 200px); }
+}
 .btn.pos { min-height: 44px; padding: 0 12px; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
 .btn.pos.here { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; box-shadow: 0 0 0 1px var(--accent) inset; }
 .btn.pos b { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; background: var(--accent); color: var(--surface); font-size: 12px; }
@@ -915,11 +948,56 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         return `<button class="btn pos${busy['pos' + d.host] === i ? ' primary' : ''}${at ? ' here' : ''}" data-run="${esc(d.host)}" data-i="${i}" ${busy['pos' + d.host] !== undefined ? 'disabled' : ''} ${at ? 'aria-current="true" title="The finger is here now"' : ''}><b>${i + 1}</b>${esc(p.name)}</button>`; }).join('')}
         ${extras.length >= 2 ? `<button class="btn pos" data-teach="${esc(d.id)}">Move finger</button>` : ''}<button class="btn teach" data-teach="${esc(d.id)}">${list.length ? 'Teach' : 'Teach first position'}</button></div>`;
       const open = S.adv[d.host] ?? !list.length;
-      return `<section class="card" aria-label="${esc(d.name)}">${head}${extras.length ? `<div class="ctl-sub"><span>${esc(d.host)}</span></div>` : ''}${eye}${posRow}
-        <details class="adv" data-adv="${esc(d.host)}" ${open ? 'open' : ''}><summary>Advanced: servo controls</summary>${ctls}</details></section>${!USER && (cloud || S.demo) ? liveCard(d) : ''}${!USER && d.host === 'finger-annex' ? infoCard(d) : ''}`;
-    }).join('');
+      const admin = `${!USER && (cloud || S.demo) ? liveCard(d) : ''}${!USER && d.host === 'finger-annex' ? infoCard(d) : ''}`;
+      if (extras.length >= 2) return { wide: true, html: fingerWide(d, extras, list, here, admin, ctls, open) };
+      return { wide: false, html: `<section class="card" aria-label="${esc(d.name)}">${head}${extras.length ? `<div class="ctl-sub"><span>${esc(d.host)}</span></div>` : ''}${eye}${posRow}
+        <details class="adv" data-adv="${esc(d.host)}" ${open ? 'open' : ''}><summary>Advanced: servo controls</summary>${ctls}</details></section>${admin}` };
+    });
+    const wides = cards.filter(c => c.wide).map(c => c.html).join(''), rest = cards.filter(c => !c.wide).map(c => c.html).join('');
     return `<header class="top"><div class="row"><p class="eyebrow">KineRex${USER ? '' : ' · Admin'} · ${boards.length} annexes</p><span class="panel-head">${viaMac ? `<button class="btn small" id="search" ${S.searching ? 'disabled' : ''}>${S.searching ? 'Searching…' : 'Search again'}</button>` : ''}${modePill()}</span></div><h1>Machines</h1>${whoLine()}${S.devices.filter(x => x.sync).length > 1 ? `<p class="note sync-note">Sync on: ${S.devices.filter(x => x.sync).length} servos move together.</p>` : ''}</header>
-      ${cards ? `<div class="grid2">${cards}</div>` : '<p class="note">No annexes yet. Tap Search again.</p>'}`;
+      ${wides}${rest ? `<div class="grid2">${rest}</div>` : ''}${!cards.length ? '<p class="note">No annexes yet. Tap Search again.</p>' : ''}`;
+  }
+
+  // ---------- finger annex: landscape control layout (14 Dec 2026) ----------
+  // Photo top-left (about two thirds), a narrow column of functions beside it, then the arrow cross
+  // with the saved positions below it. On a phone the same parts stack. Steps are slider units (0.9° each).
+  const JOG_STEPS = [2, 5, 15];
+  if (S.jogStep == null) S.jogStep = store.get('jogStep', 5);
+  function fingerWide(d, extras, list, here, admin, ctls, open) {
+    const st = S.status[d.id], ph = lastPhoto[d.host], sv = [d].concat(extras);   // J1..J4 = servo 1..4
+    const a = x => Math.round(S.angle[x.id] ?? 0);
+    const jb = (k, dir, sym, label, cls = '') => sv[k] ? `<button class="btn jog ${cls}" data-jog="${esc(sv[k].id)}" data-dir="${dir}" aria-label="${label}">${sym}</button>` : '<span></span>';
+    const busyP = busy['pos' + d.host];
+    const pos = list.map((p, i) => { const at = busyP === undefined && here(p);
+      return `<button class="btn pos${busyP === i ? ' primary' : ''}${at ? ' here' : ''}" data-run="${esc(d.host)}" data-i="${i}" ${busyP !== undefined ? 'disabled' : ''} ${at ? 'aria-current="true" title="The finger is here now"' : ''}><b>${i + 1}</b>${esc(p.name)}</button>`; }).join('');
+    return `<section class="card fwide" aria-label="${esc(d.name)}">
+      <div class="fw-photo">
+        <section class="photo" aria-label="Photo from the eye of ${esc(d.name)}">${ph ? `<img src="${esc(ph)}" alt="Latest photo from ${esc(d.name)}">` : '<div class="empty">No photo yet. Tap Photo.</div>'}
+          <div class="cap"><span>${esc(d.name)} · EYE</span><span>${esc(lastPhoto[d.host + '_t'] || '')}</span></div></section>
+        ${darkNote(d)}
+      </div>
+      <div class="fw-fn" aria-label="Functions">
+        <div class="fw-head"><button class="linkname" data-open="${esc(d.id)}" aria-label="Details for ${esc(d.name)}">Details ›</button><span class="panel-head">${batt(st)}${pill(st)}</span></div>
+        ${d.camera || S.demo ? `<button class="btn fn" data-snap="${esc(d.id)}"><span aria-hidden="true">◉</span>Photo</button>` : ''}
+        ${cloud && d.camera ? lightCtl(d) : ''}
+        <button class="btn fn" data-teach="${esc(d.id)}"><span aria-hidden="true">✎</span>Teach</button>
+        <button class="btn fn" data-open="${esc(d.id)}"><span aria-hidden="true">⌖</span>Buttons</button>
+      </div>
+      <div class="fw-ctl">
+        <div class="cross" role="group" aria-label="Move the finger">
+          <span></span>${jb(1, -1, '▲', 'Arm up (J2)')}<span></span>
+          ${jb(0, -1, '◀', 'Turn left (J1)')}<button class="btn jog step" data-stepcycle="1" aria-label="Step size, now ${S.jogStep}">${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'}</button>${jb(0, 1, '▶', 'Turn right (J1)')}
+          <span></span>${jb(1, 1, '▼', 'Arm down (J2)')}<span></span>
+        </div>
+        <div class="jrow">${sv[2] ? `<span>Finger</span>${jb(2, -1, '▲', 'Finger up (J3)', 'small')}${jb(2, 1, '▼', 'Finger down (J3)', 'small')}` : ''}
+          ${sv[3] ? `<span>Roll</span><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>` : ''}</div>
+        <p class="jread" data-jread="${esc(d.host)}">${sv.slice(0, 3).map((x, k) => `J${k + 1} <b>${a(x)}</b>`).join(' · ')}</p>
+        <div class="fw-pos"><h3>Saved positions</h3>
+          ${pos ? `<div class="poslist">${pos}</div>` : '<p class="note">None yet. Move the finger to a button, then Teach.</p>'}
+        </div>
+        <details class="adv" data-adv="${esc(d.host)}" ${open && !list.length ? '' : open ? 'open' : ''}><summary>Advanced: servo controls</summary>${ctls}</details>
+      </div>
+    </section>${admin ? `<div class="grid2 fw-admin">${admin}</div>` : ''}`;
   }
 
   function annex() {
@@ -1219,7 +1297,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     const r = route(); const v = document.getElementById('view');
     v.innerHTML = { panel, home, annex, log, setup }[r]();
     document.querySelector('.app').classList.toggle('wide', r === 'panel');
-    v.classList.toggle('fit', r === 'panel' && v.querySelectorAll('.grid2 > .card').length <= 6);
+    v.classList.toggle('fit', r === 'panel' && !v.querySelector('.fwide') && v.querySelectorAll('.grid2 > .card').length <= 6);
     document.querySelectorAll('.tab').forEach(t => { if (t.dataset.tab === (r === 'annex' || r === 'home' ? 'panel' : r)) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
     wire(r);
   }
@@ -1293,6 +1371,25 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       };
       v.querySelectorAll('[data-snap]').forEach(b => b.onclick = () => shoot(dev(b.dataset.snap)));
       v.querySelectorAll('[data-teach]').forEach(b => b.onclick = () => teachSheet(mv(dev(b.dataset.teach))));
+      // Arrow cross: each tap moves one joint by the step size; the readout updates in place.
+      const jt = {};
+      v.querySelectorAll('[data-jog]').forEach(b => b.onclick = () => {
+        const x = S.devices.find(y => y.id === b.dataset.jog); if (!x) return;
+        const nv = Math.max(-100, Math.min(100, Math.round((S.angle[x.id] ?? 0) + (+b.dataset.dir) * S.jogStep)));
+        S.angle[x.id] = nv; clearTimeout(jt[x.id]); jt[x.id] = setTimeout(() => setAngle(x, nv), 120);
+        const r = v.querySelector(`[data-jread="${CSS.escape(x.host)}"]`);
+        if (r) { const sv = [S.devices.find(y => y.host === x.host && !(y.servo > 1))].concat(S.devices.filter(y => y.host === x.host && y.servo > 1).sort((p, q) => p.servo - q.servo));
+          r.innerHTML = sv.slice(0, 3).filter(Boolean).map((y, k) => `J${k + 1} <b>${Math.round(S.angle[y.id] ?? 0)}</b>`).join(' · '); }
+      });
+      v.querySelectorAll('[data-stepcycle]').forEach(b => b.onclick = () => { S.jogStep = JOG_STEPS[(JOG_STEPS.indexOf(S.jogStep) + 1) % JOG_STEPS.length]; store.set('jogStep', S.jogStep); render(); });
+      // Fingertip roll (endless servo): turns while held, stops on release.
+      v.querySelectorAll('[data-roll2]').forEach(b => {
+        const x = S.devices.find(y => y.id === b.dataset.roll2); if (!x) return;
+        const go = val => { S.angle[x.id] = val; setAngle(x, val); };
+        b.addEventListener('pointerdown', ev => { ev.preventDefault(); b.setPointerCapture(ev.pointerId); go(50 * +b.dataset.dir); });
+        const stop = () => { if ((S.angle[x.id] ?? 0) !== 0) go(0); };
+        b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('lostpointercapture', stop);
+      });
       v.querySelectorAll('[data-run]').forEach(b => b.onclick = () => {
         const host = b.dataset.run, i = +b.dataset.i, p = S.positions[host][i];
         const d = mv(S.devices.find(x => x.host === host && !(x.servo > 1)));
