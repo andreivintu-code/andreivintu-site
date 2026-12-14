@@ -249,7 +249,13 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   // View: the admin page (this file at /kinerex/) shows everything; the user page (/kinerex/user/, same code
   // with <meta name="kinerex-view" content="user">) hides the Log tab, the live log, the functions panel,
   // the battery log and the diagnostics, as a customer would see the app.
-  const USER = (document.querySelector('meta[name="kinerex-view"]') || {}).content === 'user';
+  // The view follows the signed-in account: ADMINS see everything; any other cloud account sees the user view.
+  // The /kinerex/user/ link always shows the user view (preview for the admin). Demo and the Mac copy stay admin.
+  const ADMINS = ['andrei'];
+  const USER_LINK = (document.querySelector('meta[name="kinerex-view"]') || {}).content === 'user';
+  let signedAs = null; try { const c = JSON.parse(localStorage.getItem('kinerex.cloud') || 'null'); signedAs = c && c.host && c.user ? String(c.user) : null; } catch (e) {}
+  const onHomeNet = location.protocol === 'http:' && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$/i.test(location.hostname);
+  const USER = USER_LINK || (!onHomeNet && !!signedAs && !ADMINS.includes(signedAs.toLowerCase()));
   if (USER) { const t = document.querySelector('.tab[data-tab="log"]'); if (t) t.remove(); document.documentElement.classList.add('user'); }
 (() => {
   // ---------- state ----------
