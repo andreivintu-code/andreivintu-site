@@ -208,8 +208,13 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .btn.jog.small { width: 44px; height: 40px; font-size: 16px; }
 .jrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .jrow span { margin-left: 4px; }
-.lp { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; max-width: 260px; width: 100%; margin: 0 auto; }
-.lp .btn { min-height: 48px; font-size: 15px; font-weight: 800; }
+.lp { display: flex; flex-direction: column; gap: 6px; max-width: 280px; width: 100%; margin: 0 auto; }
+.lp .btn { min-height: 44px; font-size: 14px; font-weight: 800; }
+.presses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.presses .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.1; min-height: 52px; padding: 2px 4px; }
+.presses small { display: block; font-size: 11px; font-weight: 600; opacity: .85; }
+.btn.press.p-soft { filter: saturate(.55) brightness(1.15); }
+.btn.press.p-hard { filter: saturate(1.2) brightness(.85); }
 .cross-note { margin: 0; text-align: center; font-size: 12px; }
 .jread { margin: 0; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .jread b { color: var(--fg); }
@@ -977,7 +982,12 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     const t2 = Math.atan2(y, x) + Math.atan2(L2 * Math.sin(phi), L1 + L2 * Math.cos(phi));
     return [cl((90 - t2 * 180 / Math.PI) / DEG), cl(phi * 180 / Math.PI / DEG)]; };
   const STEP_MM = { 2: 2, 5: 5, 15: 15 };      // fine / mid / coarse: mm for the fingertip, slider units for the turret
-  const PRESS_MM = 8, PRESS_HOLD = 600;
+  // Press depth from the hover pose = gap to the button (about 1 mm) + button travel + tip squeeze (TPU, about 1 mm).
+  // Typical travel: membrane and tactile 0.2-0.5 mm; keyboard keys, doorbells, appliance and elevator buttons 2-4 mm;
+  // industrial 22 mm push-buttons and rocker light switches 4-6 mm.
+  const PRESSES = [{ k: 'soft', label: 'Soft', mm: 3, hold: 300, hint: 'membrane, tactile' },
+                   { k: 'medium', label: 'Medium', mm: 6, hold: 500, hint: 'doorbell, keys, appliances' },
+                   { k: 'hard', label: 'Hard', mm: 10, hold: 700, hint: 'industrial, light switch' }];
   if (S.jogStep == null) S.jogStep = store.get('jogStep', 5);
   const tipBtn = (sv, ax, dir, sym, label) => sv[2] ? `<button class="btn jog" data-tip="${esc(sv[0].host)}" data-ax="${ax}" data-dir="${dir}" aria-label="${label}">${sym}</button>` : '<span></span>';
   function fingerWide(d, extras, list, here, admin, ctls, open) {
@@ -1006,7 +1016,8 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           ${jb(0, -1, '◀', 'Left in the picture (turret)')}<button class="btn jog step" data-stepcycle="1" aria-label="Step size, now ${S.jogStep}">${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'}</button>${jb(0, 1, '▶', 'Right in the picture (turret)')}
           <span></span>${tipBtn(sv, 'y', -1, '▼', 'Down in the picture')}<span></span>
         </div>
-        ${sv[2] ? `<div class="lp"><button class="btn lift" data-tip="${esc(d.host)}" data-ax="x" data-dir="-1" aria-label="Lift the finger away from the panel">Lift</button><button class="btn primary press" data-pressfw="${esc(d.host)}" aria-label="Press: in to the panel and back">Press</button></div>` : ''}
+        ${sv[2] ? `<div class="lp"><button class="btn lift" data-tip="${esc(d.host)}" data-ax="x" data-dir="-1" aria-label="Lift the finger away from the panel">Lift</button>
+          <div class="presses">${PRESSES.map(p => `<button class="btn primary press p-${p.k}" data-pressfw="${esc(d.host)}" data-mm="${p.mm}" data-hold="${p.hold}" aria-label="${p.label} press, ${p.mm} mm: ${p.hint}" title="${p.mm} mm · ${p.hint}">${p.label}<small>${p.mm} mm</small></button>`).join('')}</div></div>` : ''}
         <div class="jrow">${sv[3] ? `<span>Roll</span><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>` : ''}</div>
         <p class="note cross-note">Arrows move as the picture does. Step: ${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'} (${STEP_MM[S.jogStep]} mm).</p>
         <p class="jread" data-jread="${esc(d.host)}">${sv.slice(0, 3).map((x, k) => `J${k + 1} <b>${a(x)}</b>`).join(' · ')}</p>
@@ -1409,8 +1420,8 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         moveTip(b.dataset.tip, b.dataset.ax === 'x' ? mm : 0, b.dataset.ax === 'y' ? mm : 0); });
       v.querySelectorAll('[data-pressfw]').forEach(b => b.onclick = async () => { const host = b.dataset.pressfw, sv = fingerOf(host); if (!sv[2]) return;
         const keep = [S.angle[sv[1].id] ?? 0, S.angle[sv[2].id] ?? 0]; b.disabled = true;
-        moveTip(host, PRESS_MM, 0, true); await new Promise(r => setTimeout(r, PRESS_HOLD));
-        S.angle[sv[1].id] = keep[0]; S.angle[sv[2].id] = keep[1]; await setAngle(sv[1], keep[0]); await setAngle(sv[2], keep[1]); showRead(host); b.disabled = false; toast('Pressed'); });
+        moveTip(host, +b.dataset.mm, 0, true); await new Promise(r => setTimeout(r, +b.dataset.hold));
+        S.angle[sv[1].id] = keep[0]; S.angle[sv[2].id] = keep[1]; await setAngle(sv[1], keep[0]); await setAngle(sv[2], keep[1]); showRead(host); b.disabled = false; toast(b.childNodes[0].textContent.trim() + ' press done'); });
       v.querySelectorAll('[data-stepcycle]').forEach(b => b.onclick = () => { S.jogStep = JOG_STEPS[(JOG_STEPS.indexOf(S.jogStep) + 1) % JOG_STEPS.length]; store.set('jogStep', S.jogStep); render(); });
       // Fingertip roll (endless servo): turns while held, stops on release.
       v.querySelectorAll('[data-roll2]').forEach(b => {
