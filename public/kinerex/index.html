@@ -274,6 +274,11 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
 .sheet h3 { margin: 0; font-size: 20px; font-weight: 800; }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 700; font-size: 14px; z-index: 30; max-width: calc(100% - 32px); }
 @media (prefers-reduced-motion: no-preference) { .sheet { animation: up .18s ease-out; } @keyframes up { from { transform: translateY(24px); opacity: .6; } } }
+  .fw-fn .btn.stop { color: var(--warn, #b4462b); }
+  .jread small.jst { font-size: 11px; opacity: .75; }
+  .jread small.jst.bad { color: var(--warn, #b4462b); opacity: 1; font-weight: 600; }
+  .jset { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .jset input { width: 72px; }
 </style>
 
 <div class="app">
@@ -417,7 +422,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     let startT;
     mq.on('connect', () => {
       S.net = 'online'; render();
-      mq.subscribe([`${ROOT}/+/status`, `${ROOT}/+/number/+/state`, `${ROOT}/+/sensor/+/state`, `${ROOT}/+/text_sensor/+/state`, `${ROOT}/+/power`, `${ROOT}/+/photo`, `${ROOT}/+/select/+/state`, `${ROOT}/app/state`], () => {
+      mq.subscribe([`${ROOT}/+/status`, `${ROOT}/+/number/+/state`, `${ROOT}/+/sensor/+/state`, `${ROOT}/+/text_sensor/+/state`, `${ROOT}/+/power`, `${ROOT}/+/photo`, `${ROOT}/+/select/+/state`, `${ROOT}/app/state`, `${ROOT}/+/j/sensor/+/state`, `${ROOT}/+/j/text_sensor/+/state`, `${ROOT}/+/j/status`], () => {
         // Retained messages arrive right after the subscription is confirmed. If no shared state comes, there is none yet.
         clearTimeout(startT); startT = setTimeout(() => { if (!pulled) takeShared({}); }, 2500);
       });
@@ -436,6 +441,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         save(); redrawSoon(); return;
       }
       const msg = buf.toString();
+      if (t[2] === 'j') { if (onJoint(t[1], t[3] === 'status' || t.length === 4 ? 'status' : t[3], t[4], msg)) redrawSoon(); return; }
       if (t[2] === 'select' && t[3] === 'eye_light_mode') { LIGHT[t[1]] = msg; redrawSoon(); return; }
       if (t[1] === 'app' && t[2] === 'state') {
         let st; try { st = JSON.parse(msg); } catch (e) { return; }
@@ -585,6 +591,51 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   const setAngle = async (d, v) => { S.angle[d.id] = v; const n = d.servo || 1;
     return n === 1 ? post(d, 'number', 'servo_angle', 'Servo angle', 'set', 'value=' + v)
                    : post(d, 'number', `servo_${n}_angle`, `Servo ${n} angle`, 'set', 'value=' + v); };
+  // ---------- real joints (14 Dec 2026): the C3 joint controller reports at <ROOT>/<annex>/j/... ----------
+  // J1..J3 are gearmotors with angle sensors: the app sends a target in degrees and the C3 drives there and stops.
+  // Telescope and J4 are timed runs on the XIAO: a power while the button is held, repeated, and 0 on release.
+  // Sign convention after "set zero here": J1 + = right in the picture, J2 + = upper link rises, J3 + = finger bends
+  // down toward the panel. Zero pose: upper link pointing at the panel, finger straight in line with it.
+  const JOINT = {};                                    // host -> { a: [deg x3], st: [text x3], on: bool }
+  const JT = {};                                       // host -> [target deg x3], what the app last asked for
+  const motor = h => !!(cloud && JOINT[h] && JOINT[h].a.some(v => v != null));
+  const jpub = (h, path, val) => { if (!mq || !mq.connected) { toast('Not connected'); return false; } mq.publish(`${ROOT}/${h}/${path}`, String(val), { qos: 0 }); return true; };
+  const jAngle = (h, k) => { const J = JOINT[h]; return J && J.a[k] != null ? J.a[k] : 0; };
+  const jTarget = (h, k) => { const J = JOINT[h], T = JT[h] = JT[h] || [null, null, null];
+    // While the joint moves, build on the target asked for; when it stands, on where it really is.
+    return T[k] != null && J && J.st[k] === 'moving' ? T[k] : jAngle(h, k); };
+  const jGo = (h, k, deg) => { deg = Math.round(deg * 2) / 2; (JT[h] = JT[h] || [null, null, null])[k] = deg;
+    if (JOINT[h]) JOINT[h].st[k] = 'moving';
+    return jpub(h, `j/number/j${k + 1}_target/command`, deg); };
+  const jStop = h => { jpub(h, 'j/button/stop_all/command', 'PRESS'); jpub(h, 'button/stop_motors/command', 'PRESS'); };
+  // Wait until a joint has stopped (arrived, stalled, ...) or the time is up; returns its state.
+  const jWait = async (h, k, ms = 8000) => { const t0 = Date.now(); await sleep(250);
+    while (Date.now() - t0 < ms) { const st = (JOINT[h] || { st: [] }).st[k]; if (st && st !== 'moving' && !String(st).startsWith('moving')) return st; await sleep(150); }
+    return 'timeout'; };
+  const DEG_STEP = { 2: 1, 5: 3, 15: 10 };             // fine / mid / coarse, degrees for the turret
+  // Side view in degrees: upper link 75 mm, finger 45 mm (same geometry as the servo model).
+  const jFk = (a2, a3) => { const t2 = a2 * Math.PI / 180, b = (a2 - a3) * Math.PI / 180;
+    return [ARM.L1 * Math.cos(t2) + ARM.L2 * Math.cos(b), ARM.L1 * Math.sin(t2) + ARM.L2 * Math.sin(b)]; };
+  const jIk = (x, y) => { const { L1, L2 } = ARM;
+    const d = Math.max(Math.abs(L1 - L2) + 1, Math.min(L1 + L2 - 0.5, Math.hypot(x, y)));
+    const phi = Math.acos(Math.max(-1, Math.min(1, (d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2))));
+    const t2 = Math.atan2(y, x) + Math.atan2(L2 * Math.sin(phi), L1 + L2 * Math.cos(phi));
+    return [t2 * 180 / Math.PI, phi * 180 / Math.PI]; };
+  function onJoint(h, kind, key, msg) {
+    const J = JOINT[h] = JOINT[h] || { a: [null, null, null], st: ['', '', ''], on: true };
+    const m = /^j([123])_(angle|state)$/.exec(key);
+    if (kind === 'status') { J.on = msg === 'online'; return true; }
+    if (!m) return false;
+    const k = +m[1] - 1;
+    if (m[2] === 'angle') { const v = parseFloat(msg); if (!isFinite(v)) return false; J.a[k] = v; }
+    else { const was = J.st[k]; J.st[k] = msg;
+      if (msg !== was && /stalled|reversed|timeout|no sensor/.test(msg)) { feed(h, `J${k + 1} ${msg}`, 'warn'); toast(`J${k + 1}: ${msg}`); } }
+    // The joints show on the finger annex card as servos 1-4 (J4 = the roll), so the landscape panel appears.
+    let added = false; for (const n of [2, 3, 4]) added = ensureServo(h, n) || added;
+    const ids = [h, `${h}#2`, `${h}#3`]; if (J.a[k] != null) S.angle[ids[k]] = J.a[k];
+    if (added) save();
+    return true;
+  }
   const testPress = async d => {
     const r = await post(d, 'button', 'test_press', 'Test press', 'press');
     if (S.demo) S.demoValue = S.demoValue > 1 ? S.demoValue - 1 : 46;
@@ -951,6 +1002,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       const list = S.positions[d.host] || [];
       // The position the finger is at now: every joint's current angle equals the saved one (the roll is ignored).
       const here = p => { const ks = Object.keys(p.angles).filter(k => { const x = S.devices.find(y => y.id === k); return x && !isRoll(x); });
+        if (p.motor) return motor(d.host) && ks.length > 0 && ks.every(k => Math.abs((S.angle[k] ?? NaN) - p.angles[k]) <= 2);
         return ks.length > 0 && ks.every(k => Math.round(S.angle[k] ?? NaN) === Math.round(p.angles[k])); };
       const posRow = `<div class="posrow">${list.map((p, i) => { const at = busy['pos' + d.host] === undefined && here(p);
         return `<button class="btn pos${busy['pos' + d.host] === i ? ' primary' : ''}${at ? ' here' : ''}" data-run="${esc(d.host)}" data-i="${i}" ${busy['pos' + d.host] !== undefined ? 'disabled' : ''} ${at ? 'aria-current="true" title="The finger is here now"' : ''}><b>${i + 1}</b>${esc(p.name)}</button>`; }).join('')}
@@ -990,9 +1042,20 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
                    { k: 'hard', label: 'Hard', mm: 10, hold: 700, hint: 'industrial, light switch' }];
   if (S.jogStep == null) S.jogStep = store.get('jogStep', 5);
   const tipBtn = (sv, ax, dir, sym, label) => sv[2] ? `<button class="btn jog" data-tip="${esc(sv[0].host)}" data-ax="${ax}" data-dir="${dir}" aria-label="${label}">${sym}</button>` : '<span></span>';
+  // Advanced panel in joint mode: go to an exact angle; the rest of the setup is on the joint controller's own page.
+  function jointSetup(d) {
+    const J = JOINT[d.host];
+    return `<div class="jset">${[0, 1, 2].map(k => `<label>J${k + 1} <input type="number" step="0.5" inputmode="decimal" data-jset="${esc(d.host)}" data-k="${k}" value="${J && J.a[k] != null ? J.a[k].toFixed(1) : ''}"> °</label>`).join('')}
+      <button class="btn small" data-jsetgo="${esc(d.host)}">Go</button></div>
+      <p class="note">Zero, direction, limits and power: open http://kinerex-joints.local on the home Wi-Fi.</p>`;
+  }
   function fingerWide(d, extras, list, here, admin, ctls, open) {
     const st = S.status[d.id], ph = lastPhoto[d.host], sv = [d].concat(extras);   // J1..J4 = servo 1..4
+    const M = motor(d.host), J = JOINT[d.host];
     const a = x => Math.round(S.angle[x.id] ?? 0);
+    const stepTxt = M ? `${DEG_STEP[S.jogStep]}° turret, ${STEP_MM[S.jogStep]} mm tip` : `${STEP_MM[S.jogStep]} mm`;
+    const jread = M ? [0, 1, 2].map(k => `J${k + 1} <b>${J.a[k] == null ? '–' : J.a[k].toFixed(1) + '°'}</b>${J.st[k] && J.st[k] !== 'arrived' ? ` <small class="jst${/stalled|reversed|timeout|no sensor/.test(J.st[k]) ? ' bad' : ''}">${esc(J.st[k])}</small>` : ''}`).join(' · ')
+      : sv.slice(0, 3).map((x, k) => `J${k + 1} <b>${a(x)}</b>`).join(' · ');
     const jb = (k, dir, sym, label, cls = '') => sv[k] ? `<button class="btn jog ${cls}" data-jog="${esc(sv[k].id)}" data-dir="${dir}" aria-label="${label}">${sym}</button>` : '<span></span>';
     const busyP = busy['pos' + d.host];
     const pos = list.map((p, i) => { const at = busyP === undefined && here(p);
@@ -1009,6 +1072,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         ${cloud && d.camera ? lightCtl(d) : ''}
         <button class="btn fn" data-teach="${esc(d.id)}"><span aria-hidden="true">✎</span>Teach</button>
         <button class="btn fn" data-open="${esc(d.id)}"><span aria-hidden="true">⌖</span>Buttons</button>
+        ${M ? `<button class="btn fn stop" data-jstop="${esc(d.host)}"><span aria-hidden="true">■</span>Stop</button>` : ''}
       </div>
       <div class="fw-ctl">
         <div class="cross" role="group" aria-label="Move the finger">
@@ -1019,13 +1083,15 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         ${sv[2] ? `<div class="lp"><button class="btn lift" data-tip="${esc(d.host)}" data-ax="x" data-dir="-1" aria-label="Lift the finger away from the panel, one step">Lift</button>
           <button class="btn lower" data-tip="${esc(d.host)}" data-ax="x" data-dir="1" aria-label="Lower the finger toward the panel, one step">Lower</button>
           <div class="presses">${PRESSES.map(p => `<button class="btn primary press p-${p.k}" data-pressfw="${esc(d.host)}" data-mm="${p.mm}" data-hold="${p.hold}" aria-label="${p.label} press, ${p.mm} mm: ${p.hint}" title="${p.mm} mm · ${p.hint}">${p.label}<small>${p.mm} mm</small></button>`).join('')}</div></div>` : ''}
-        <div class="jrow">${sv[3] ? `<span>Roll</span><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>` : ''}</div>
-        <p class="note cross-note">Arrows move as the picture does. Step: ${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'} (${STEP_MM[S.jogStep]} mm).</p>
-        <p class="jread" data-jread="${esc(d.host)}">${sv.slice(0, 3).map((x, k) => `J${k + 1} <b>${a(x)}</b>`).join(' · ')}</p>
+        <div class="jrow">${M ? `<span>Roll</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>
+          <span>Reach</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="-1" aria-label="Telescope in, hold">In</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="1" aria-label="Telescope out, hold">Out</button>`
+          : sv[3] ? `<span>Roll</span><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>` : ''}</div>
+        <p class="note cross-note">Arrows move as the picture does. Step: ${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'} (${stepTxt}).${M ? ' Roll and Reach run while held.' : ''}</p>
+        <p class="jread" data-jread="${esc(d.host)}">${jread}</p>
         <div class="fw-pos"><h3>Saved positions</h3>
           ${pos ? `<div class="poslist">${pos}</div>` : '<p class="note">None yet. Move the finger to a button, then Teach.</p>'}
         </div>
-        <details class="adv" data-adv="${esc(d.host)}" ${open && !list.length ? '' : open ? 'open' : ''}><summary>Advanced: servo controls</summary>${ctls}</details>
+        <details class="adv" data-adv="${esc(d.host)}" ${open && !list.length ? '' : open ? 'open' : ''}><summary>Advanced: ${M ? 'joint setup' : 'servo controls'}</summary>${M ? jointSetup(d) : ctls}</details>
       </div>
     </section>${admin ? `<div class="grid2 fw-admin">${admin}</div>` : ''}`;
   }
@@ -1248,9 +1314,11 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       wireModel();
       o.querySelector('#tsave').onclick = () => {
         const name = o.querySelector('#tname').value.trim() || ('Position ' + n);
-        const angles = {}; servos.filter(x => !isRoll(x)).forEach(x => angles[x.id] = Math.round(S.angle[x.id] ?? 0));
+        const M = motor(board.host), angles = {};
+        if (M) [board.host, `${board.host}#2`, `${board.host}#3`].forEach((id, k) => angles[id] = Math.round(jAngle(board.host, k) * 2) / 2);
+        else servos.filter(x => !isRoll(x)).forEach(x => angles[x.id] = Math.round(S.angle[x.id] ?? 0));
         const tnow = Date.now();
-        L().push({ id: 'p' + tnow.toString(36) + Math.random().toString(36).slice(2, 6), name, type: o.querySelector('#ttype').value, angles, c: tnow, t: tnow });
+        L().push(Object.assign({ id: 'p' + tnow.toString(36) + Math.random().toString(36).slice(2, 6), name, type: o.querySelector('#ttype').value, angles, c: tnow, t: tnow }, M ? { motor: true } : {}));
         save(); toast('Saved as position ' + n); draw();
       };
       o.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const gone = L().splice(+b.dataset.del, 1)[0];
@@ -1268,6 +1336,23 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   // run a taught position: every servo of the board goes to its stored angle together
   async function runPosition(host, i, shoot) {
     const p = (S.positions[host] || [])[i]; if (!p) return;
+    if (p.motor) {
+      if (!motor(host)) { toast('The joint controller is not online'); return; }
+      const ids = [host, `${host}#2`, `${host}#3`], before = [0, 1, 2].map(k => jAngle(host, k));
+      busy['pos' + host] = i; render();
+      // One joint after another (less current at once): there turret, J2, J3; back J3, J2, turret.
+      const goAll = async (pose, order) => { let r = 'ok';
+        for (const k of order) { if (pose[k] == null || Math.abs(jAngle(host, k) - pose[k]) <= 1) continue;
+          jGo(host, k, pose[k]); const s = await jWait(host, k); if (s !== 'arrived') { r = `J${k + 1} ${s}`; if (s !== 'stalled') break; } }
+        return r; };
+      let r = await goAll(ids.map(id => p.angles[id]), [0, 1, 2]);
+      if (p.type !== 'move' && (r === 'ok' || /stalled/.test(r))) { await sleep(900); r = await goAll(before, [2, 1, 0]); }   // back: finger off the panel first
+      delete busy['pos' + host];
+      addLog({ what: host + ': ' + (i + 1) + ' ' + p.name, result: r });
+      render();
+      if (shoot) { await sleep(300); shoot(S.devices.find(x => x.host === host && !(x.servo > 1))); }
+      return;
+    }
     const servos = S.devices.filter(x => x.host === host && p.angles[x.id] !== undefined && !isRoll(x));
     const before = {}; servos.forEach(x => before[x.id] = S.angle[x.id] ?? mv(x).rest);
     busy['pos' + host] = i; render();
@@ -1405,6 +1490,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       const jt = {};
       v.querySelectorAll('[data-jog]').forEach(b => b.onclick = () => {
         const x = S.devices.find(y => y.id === b.dataset.jog); if (!x) return;
+        if (motor(x.host)) { const k = (x.servo || 1) - 1; jGo(x.host, k, jTarget(x.host, k) + (+b.dataset.dir) * DEG_STEP[S.jogStep]); redrawSoon(); return; }
         const nv = Math.max(-100, Math.min(100, Math.round((S.angle[x.id] ?? 0) + (+b.dataset.dir) * S.jogStep)));
         S.angle[x.id] = nv; clearTimeout(jt[x.id]); jt[x.id] = setTimeout(() => setAngle(x, nv), 120);
         const r = v.querySelector(`[data-jread="${CSS.escape(x.host)}"]`);
@@ -1414,12 +1500,20 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       const fingerOf = host => [S.devices.find(y => y.host === host && !(y.servo > 1))].concat(S.devices.filter(y => y.host === host && y.servo > 1).sort((p, q) => p.servo - q.servo));
       const showRead = host => { const r = v.querySelector(`[data-jread="${CSS.escape(host)}"]`); if (r) r.innerHTML = fingerOf(host).slice(0, 3).filter(Boolean).map((y, k) => `J${k + 1} <b>${Math.round(S.angle[y.id] ?? 0)}</b>`).join(' · '); };
       const moveTip = (host, dx, dy, now) => { const sv = fingerOf(host); if (!sv[1] || !sv[2]) return;
+        if (motor(host)) { const [x, y] = jFk(jTarget(host, 1), jTarget(host, 2)); const [n2, n3] = jIk(x + dx, y + dy);
+          jGo(host, 1, n2); jGo(host, 2, n3); redrawSoon(); return; }
         const [x, y] = armFk(S.angle[sv[1].id] ?? 0, S.angle[sv[2].id] ?? 0); const [n2, n3] = armIk(x + dx, y + dy);
         [[sv[1], n2], [sv[2], n3]].forEach(([s2, val]) => { S.angle[s2.id] = val; clearTimeout(jt[s2.id]); if (now) setAngle(s2, val); else jt[s2.id] = setTimeout(() => setAngle(s2, val), 120); });
         showRead(host); };
       v.querySelectorAll('[data-tip]').forEach(b => b.onclick = () => { const mm = STEP_MM[S.jogStep] * (+b.dataset.dir);
         moveTip(b.dataset.tip, b.dataset.ax === 'x' ? mm : 0, b.dataset.ax === 'y' ? mm : 0); });
       v.querySelectorAll('[data-pressfw]').forEach(b => b.onclick = async () => { const host = b.dataset.pressfw, sv = fingerOf(host); if (!sv[2]) return;
+        if (motor(host)) { b.disabled = true; const keep = [jAngle(host, 1), jAngle(host, 2)];
+          moveTip(host, +b.dataset.mm, 0); const r = await Promise.all([jWait(host, 1, 4000), jWait(host, 2, 4000)]);
+          await sleep(+b.dataset.hold); jGo(host, 1, keep[0]); jGo(host, 2, keep[1]); await Promise.all([jWait(host, 1, 4000), jWait(host, 2, 4000)]);
+          b.disabled = false; const bad = r.find(x => x !== 'arrived');
+          toast(b.childNodes[0].textContent.trim() + (bad === 'stalled' ? ' press: touched before full depth' : bad ? ' press: ' + bad : ' press done'));
+          addLog({ what: host + ': ' + b.childNodes[0].textContent.trim() + ' press', result: bad && bad !== 'stalled' ? bad : 'ok' }); return; }
         const keep = [S.angle[sv[1].id] ?? 0, S.angle[sv[2].id] ?? 0]; b.disabled = true;
         moveTip(host, +b.dataset.mm, 0, true); await new Promise(r => setTimeout(r, +b.dataset.hold));
         S.angle[sv[1].id] = keep[0]; S.angle[sv[2].id] = keep[1]; await setAngle(sv[1], keep[0]); await setAngle(sv[2], keep[1]); showRead(host); b.disabled = false; toast(b.childNodes[0].textContent.trim() + ' press done'); });
@@ -1432,6 +1526,17 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         const stop = () => { if ((S.angle[x.id] ?? 0) !== 0) go(0); };
         b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('lostpointercapture', stop);
       });
+      // Joint mode: Roll and Reach run while held (the XIAO stops by itself 0.8 s after the last repeat).
+      v.querySelectorAll('[data-hrun]').forEach(b => { let rep;
+        const send = val => jpub(b.dataset.hrun, `number/${b.dataset.num}/command`, val);
+        const stop = () => { if (rep) { clearInterval(rep); rep = null; send(0); } };
+        b.addEventListener('pointerdown', ev => { ev.preventDefault(); b.setPointerCapture(ev.pointerId); const val = 50 * +b.dataset.dir;
+          if (send(val)) rep = setInterval(() => send(val), 400); });
+        b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('lostpointercapture', stop);
+      });
+      v.querySelectorAll('[data-jstop]').forEach(b => b.onclick = () => { jStop(b.dataset.jstop); toast('Stopped'); });
+      v.querySelectorAll('[data-jsetgo]').forEach(b => b.onclick = () => { const h = b.dataset.jsetgo;
+        v.querySelectorAll(`[data-jset="${CSS.escape(h)}"]`).forEach(inp => { const val = parseFloat(inp.value); if (isFinite(val)) jGo(h, +inp.dataset.k, val); }); });
       v.querySelectorAll('[data-run]').forEach(b => b.onclick = () => {
         const host = b.dataset.run, i = +b.dataset.i, p = S.positions[host][i];
         const d = mv(S.devices.find(x => x.host === host && !(x.servo > 1)));
