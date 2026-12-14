@@ -180,6 +180,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .sync { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; }
 .sync input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
 .ctl.synced { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+.whoami { margin: 2px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; font-size: 13px; color: var(--muted); }
+.whoami .who { font-weight: 800; color: var(--fg); }
 .sync-note { margin: 2px 0 0; font-size: 12px; color: var(--accent); }
 .ctls-multi { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
 .ctls-multi .ctl + .ctl { border-left: 1px solid var(--line); padding-left: 8px; }
@@ -253,6 +255,15 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   const onHomeNet = location.protocol === 'http:' && /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)|\.local$/i.test(location.hostname);
   const USER = (!onHomeNet && !!signedAs && !ADMINS.includes(signedAs.toLowerCase()));
   if (USER) { const t = document.querySelector('.tab[data-tab="log"]'); if (t) t.remove(); document.documentElement.classList.add('user'); }
+  // Who is signed in, and what that account sees: shown under "Machines".
+  const whoLine = () => {
+    const e = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const [name, desc] = onHomeNet ? ['Local network', 'Admin: annexes found on your Wi-Fi, all functions, logs and diagnostics']
+      : !signedAs ? ['Demo', 'Admin: sample annexes to try everything; sign in under Setup to use your own']
+      : USER ? [signedAs, 'User: control your annexes, photos, light and taught positions']
+      : [signedAs, 'Admin: all functions, logs, diagnostics and settings'];
+    return `<p class="whoami"><span class="who">${e(name)}</span><span class="what">${e(desc)}</span></p>`;
+  };
 (() => {
   // ---------- state ----------
   const store = {
@@ -853,7 +864,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         <span class="m-sub">${esc(d.host)}${st && st.wifi != null ? ' · Wi-Fi ' + Math.round(st.wifi) + ' dBm' : ''}</span>
         ${pill(st)}</span></button>`;
     }).join('');
-    return `<header class="top"><div class="row"><p class="eyebrow">KineRex${USER ? '' : ' · Admin'} · ${S.devices.length} annexes</p>${modePill()}</div><h1>Machines</h1></header>
+    return `<header class="top"><div class="row"><p class="eyebrow">KineRex${USER ? '' : ' · Admin'} · ${S.devices.length} annexes</p>${modePill()}</div><h1>Machines</h1>${whoLine()}</header>
       ${banner}
       <section class="machines" aria-label="Annexes">${items}</section>
       <p class="note">Tap an annex to see its photo, move its finger and run a press with before-and-after proof.</p>
@@ -907,7 +918,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       return `<section class="card" aria-label="${esc(d.name)}">${head}${extras.length ? `<div class="ctl-sub"><span>${esc(d.host)}</span></div>` : ''}${eye}${posRow}
         <details class="adv" data-adv="${esc(d.host)}" ${open ? 'open' : ''}><summary>Advanced: servo controls</summary>${ctls}</details></section>${!USER && (cloud || S.demo) ? liveCard(d) : ''}${!USER && d.host === 'finger-annex' ? infoCard(d) : ''}`;
     }).join('');
-    return `<header class="top"><div class="row"><p class="eyebrow">KineRex${USER ? '' : ' · Admin'} · ${boards.length} annexes</p><span class="panel-head">${viaMac ? `<button class="btn small" id="search" ${S.searching ? 'disabled' : ''}>${S.searching ? 'Searching…' : 'Search again'}</button>` : ''}${modePill()}</span></div><h1>Machines</h1>${S.devices.filter(x => x.sync).length > 1 ? `<p class="note sync-note">Sync on: ${S.devices.filter(x => x.sync).length} servos move together.</p>` : ''}</header>
+    return `<header class="top"><div class="row"><p class="eyebrow">KineRex${USER ? '' : ' · Admin'} · ${boards.length} annexes</p><span class="panel-head">${viaMac ? `<button class="btn small" id="search" ${S.searching ? 'disabled' : ''}>${S.searching ? 'Searching…' : 'Search again'}</button>` : ''}${modePill()}</span></div><h1>Machines</h1>${whoLine()}${S.devices.filter(x => x.sync).length > 1 ? `<p class="note sync-note">Sync on: ${S.devices.filter(x => x.sync).length} servos move together.</p>` : ''}</header>
       ${cards ? `<div class="grid2">${cards}</div>` : '<p class="note">No annexes yet. Tap Search again.</p>'}`;
   }
 
