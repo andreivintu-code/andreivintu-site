@@ -1,0 +1,1416 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KineRex</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="kinerex-view" content="user">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: one phone-width column, bottom tab bar, sheets slide up from the bottom. */
+:root {
+  --bg: #F4F5F7; --surface: #FFFFFF; --line: #D5D8DD; --soft: #E3E5E9;
+  --fg: #1F2328; --muted: #5B6168; --accent: #2F4A9E; --accent-soft: #DCE3F5; --accent-ink: #1F3474;
+  --good: #2E7D4F; --good-soft: #E3F1E8; --warn: #8A3D0C; --warn-soft: #FCEBDC;
+  --panel: #1B1E22; --panel-ink: #E8EDF5;
+  --sans: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #131518; --surface: #1C1F24; --line: #343943; --soft: #262A31;
+  --fg: #E8EAED; --muted: #A3AAB4; --accent: #8FA6E8; --accent-soft: #263255; --accent-ink: #C9D5F7;
+  --good: #6CC594; --good-soft: #1C3426; --warn: #F0A574; --warn-soft: #3A2618;
+  --panel: #0C0E10; --panel-ink: #E8EDF5; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #131518; --surface: #1C1F24; --line: #343943; --soft: #262A31;
+  --fg: #E8EAED; --muted: #A3AAB4; --accent: #8FA6E8; --accent-soft: #263255; --accent-ink: #C9D5F7;
+  --good: #6CC594; --good-soft: #1C3426; --warn: #F0A574; --warn-soft: #3A2618;
+  --panel: #0C0E10; --panel-ink: #E8EDF5; color-scheme: dark }
+
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; }
+.app { max-width: 480px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+.main { flex: 1; display: flex; flex-direction: column; gap: 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px 96px; }
+header.top { display: flex; flex-direction: column; gap: 4px; }
+.eyebrow { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+h1 { margin: 0; font-size: 26px; font-weight: 800; text-wrap: balance; }
+h2 { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: .08em; color: var(--muted); text-transform: uppercase; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.pill { font-size: 12px; font-weight: 800; padding: 4px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pill .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.p-good { background: var(--good-soft); color: var(--good); }
+.p-warn { background: var(--warn-soft); color: var(--warn); }
+.p-info { background: var(--accent-soft); color: var(--accent-ink); }
+.p-idle { background: var(--soft); color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.note { font-size: 13px; line-height: 1.45; color: var(--muted); margin: 0; }
+.banner { background: var(--warn-soft); color: var(--warn); border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.45; }
+.banner b { display: block; margin-bottom: 2px; }
+
+.machines { display: flex; flex-direction: column; gap: 10px; }
+.machine { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; display: flex; gap: 12px; align-items: center; text-align: left; font: inherit; color: inherit; cursor: pointer; width: 100%; }
+.machine:hover { border-color: var(--accent); }
+.thumb { width: 72px; height: 52px; border-radius: 8px; flex: none; background: var(--panel); color: var(--panel-ink); font-family: var(--mono); font-size: 13px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.m-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.m-name { font-weight: 800; font-size: 16px; }
+.m-sub { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+
+.photo { position: relative; border-radius: 14px; overflow: hidden; background: var(--panel); aspect-ratio: 4 / 3; max-width: 100%; }
+.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.photo .ovl { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.photo.tap { outline: 3px solid var(--accent); outline-offset: -3px; }
+.photo.tap img { cursor: crosshair; }
+.blist { list-style: none; margin: 0 0 10px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.blist li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.blist .brow { margin-left: auto; }
+.blist .muted { color: var(--muted); font-size: 13px; }
+.bv { font-size: 12px; font-weight: 800; border-radius: 999px; padding: 2px 8px; }
+.bv.good { background: var(--good-soft); color: var(--good); }
+.bv.warn { background: var(--warn-soft); color: var(--warn); }
+.bv.bad { background: var(--warn-soft); color: #c0392b; }
+.photo .cap { position: absolute; inset: 0 0 auto 0; display: flex; justify-content: space-between; padding: 5px 10px; font-size: 11px; font-weight: 800; color: #F2F4F7; background: rgba(20,22,26,.6); }
+.lightsel { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--muted); min-height: 44px; }
+.lightsel select { font: inherit; font-weight: 600; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 10px; min-height: 40px; padding: 0 8px; }
+.darknote { margin: 6px 0 0; }
+.photo .empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 20px; color: var(--panel-ink); font-size: 13px; }
+
+.btn { font: inherit; font-weight: 800; font-size: 15px; min-height: 48px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 0 16px; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+.btn.small { min-height: 36px; font-size: 13px; padding: 0 12px; }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn:focus-visible, .machine:focus-visible, .tab:focus-visible, input:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.slider { display: flex; flex-direction: column; gap: 8px; }
+.slider label { font-weight: 700; display: flex; justify-content: space-between; }
+.slider output { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--muted); }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+
+.witness { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.witness figure { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.witness figcaption { font-size: 11px; font-weight: 800; letter-spacing: .06em; color: var(--muted); text-transform: uppercase; }
+.witness img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); }
+.verdict { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 14px; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+
+.log { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.log li { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: flex; gap: 12px; align-items: center; }
+.log time { width: 46px; flex: none; font-family: var(--mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.log .what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 14px; }
+.log img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; flex: none; }
+
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field label { font-weight: 700; font-size: 14px; }
+.field select, .field input[type=number], .field input[type=text], .field input[type=password] { font: inherit; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); padding: 0 12px; }
+.check { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.linkname { font: inherit; font-weight: 800; font-size: 16px; color: var(--fg); background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+.linkname:hover { color: var(--accent); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; font-weight: 800; padding: 4px 10px; border: 0; background: var(--surface); color: var(--muted); cursor: pointer; min-height: 30px; }
+.seg button.on { background: var(--accent); color: var(--surface); }
+.ctl-sub { display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.kind { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 6px; background: var(--soft); color: var(--fg); }
+.readout { font-family: var(--mono); font-size: 34px; font-weight: 600; text-align: center; font-variant-numeric: tabular-nums; }
+.btns3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.btn.big { min-height: 64px; font-size: 18px; }
+/* Machines: two annexes per row */
+.app.wide { max-width: 1120px; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.grid2 .card { padding: 10px; gap: 8px; min-width: 0; }
+@media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } .grid2 .card { padding: 12px; } .grid2 .linkname { font-size: 16px; } }
+.grid2 .linkname { font-size: 14px; overflow-wrap: anywhere; }
+/* What the annex can do: software and hardware, each with its state */
+.info h3 { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 4px 0 0; }
+.info ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; font-size: 12px; }
+.info li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: baseline; }
+.info li b { font-weight: 700; }
+.info li span.d { color: var(--muted); }
+.info .tag { font-size: 10px; font-weight: 700; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+.info .t-on { background: var(--good-soft); color: var(--good); }
+.info .t-wait { background: var(--accent-soft); color: var(--accent-ink); }
+.info .t-next { background: transparent; color: var(--muted); border: 1px dashed var(--muted); }
+/* Live panel beside an annex: state on top, the newest events below */
+.live .kv { grid-template-columns: auto 1fr; font-size: 12px; gap: 2px 10px; margin: 0; }
+.live .kv dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.live .feed { list-style: none; margin: 0; padding: 0; font-family: var(--mono); font-size: 11px; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; min-height: 0; flex: 1; }
+.live .feed li { display: grid; grid-template-columns: auto 1fr; gap: 8px; }
+.live .feed time { color: var(--muted); }
+.live .feed .warn { color: var(--warn); font-weight: 700; }
+.live .feed .good { color: var(--good); }
+.live h2 { font-size: 14px; margin: 0; }
+.grid2 .row { gap: 6px; align-items: flex-start; }
+.grid2 .ctl-sub { flex-wrap: wrap; gap: 4px 8px; font-size: 11px; overflow-wrap: anywhere; }
+.grid2 .btns, .grid2 .btns3 { gap: 6px; }
+.grid2 .btn { padding: 0 6px; font-size: 14px; min-height: 44px; }
+.grid2 .btn.big { min-height: 52px; font-size: 15px; }
+.grid2 .btns3 .btn { font-size: 13px; padding: 0 2px; }
+.grid2 .readout { font-size: 26px; }
+.grid2 .note { font-size: 12px; margin: 0; }
+.grid2 .seg button { padding: 3px 8px; min-height: 28px; }
+.grid2 .photo { border-radius: 10px; }
+/* Three annexes per row on a laptop or tablet; two on a phone */
+@media (min-width: 700px) {
+  .grid2 { grid-template-columns: repeat(3, 1fr); }
+  /* Compact panel: two rows of three fit one laptop screen */
+  .app.wide .main { gap: 8px; padding-block: 10px 72px; }
+  .app.wide h1 { font-size: 20px; }
+  .app.wide header.top { gap: 0; }
+  .grid2 .card { gap: 6px; }
+  .grid2 .photo { aspect-ratio: auto; height: 160px; }
+  /* Up to six annexes: the grid fills the screen in two equal rows and the photos take the room left */
+  .app.wide .main.fit { flex: none; min-height: 0; height: calc(100vh - 8px); box-sizing: border-box; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .main.fit .grid2 { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
+  .main.fit .grid2 .card { min-height: 0; overflow: hidden; }
+  .main.fit .grid2 .card.info { overflow-y: auto; }
+  .user .main.fit .grid2 { grid-template-columns: repeat(auto-fit, minmax(300px, 440px)); justify-content: center; }
+  .main.fit .grid2 .photo { flex: 1 1 0; height: auto; min-height: 60px; }
+  .grid2 .btn { min-height: 36px; font-size: 13px; }
+  .grid2 .btn.big { min-height: 42px; font-size: 15px; }
+  .grid2 .readout { font-size: 20px; }
+  .grid2 input[type=range] { margin: 0; }
+}
+.ctl { display: flex; flex-direction: column; gap: 6px; }
+.sync { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer; }
+.sync input { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+.ctl.synced { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 8px; }
+.sync-note { margin: 2px 0 0; font-size: 12px; color: var(--accent); }
+.ctls-multi { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.ctls-multi .ctl + .ctl { border-left: 1px solid var(--line); padding-left: 8px; }
+.ctls-multi .btns { gap: 4px; }
+.ctls-multi .btn.big { font-size: 13px; padding: 0 4px; }
+.ctls-multi .note { display: none; }
+.servo-label { font-size: 12px; font-weight: 800; color: var(--fg); }
+.posrow { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn.pos { min-height: 44px; padding: 0 12px; font-size: 14px; display: inline-flex; align-items: center; gap: 8px; }
+.btn.pos.here { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; box-shadow: 0 0 0 1px var(--accent) inset; }
+.btn.pos b { display: inline-flex; width: 22px; height: 22px; border-radius: 50%; align-items: center; justify-content: center; background: var(--accent); color: var(--surface); font-size: 12px; }
+.btn.teach { min-height: 44px; padding: 0 12px; font-size: 13px; border-style: dashed; }
+details.adv > summary { cursor: pointer; font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 4px 0; }
+details.adv[open] > summary { margin-bottom: 6px; }
+.fmodel { display: grid; grid-template-columns: minmax(0, 1fr) 128px; gap: 10px; align-items: start; }
+.fmodel figure { margin: 0; display: grid; gap: 4px; }
+.fmodel figcaption { font-size: 12px; color: var(--muted); font-weight: 700; }
+.fmodel svg { width: 100%; height: 220px; background: var(--soft); border-radius: 12px; touch-action: none; user-select: none; -webkit-user-select: none; display: block; }
+.fmodel #top { height: 128px; }
+.fmodel .roll { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.fmodel .roll .btn { padding: 8px 4px; font-size: 13px; touch-action: none; }
+.tjoint.hit .val { color: var(--accent); font-weight: 800; }
+.tjoint.hit { background: var(--accent-soft); border-radius: 8px; }
+.batt { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; color: var(--muted); font-family: var(--mono); }
+.batt.low { color: var(--warn); }
+.batt svg { width: 20px; height: 11px; }
+.blog svg { width: 100%; height: 120px; display: block; }
+.blog .big { font-family: var(--mono); font-size: 22px; font-weight: 800; }
+.blog .row2 { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 6px 0 10px; }
+.tjoint { display: grid; grid-template-columns: 72px 44px minmax(0, 1fr) 44px 36px; gap: 8px; align-items: center; font-size: 13px; }
+.tjoint .val { font-family: var(--mono); font-variant-numeric: tabular-nums; text-align: right; }
+.tlist { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.tlist li { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14px; }
+.sheet.wide { max-width: 560px; max-height: 88vh; overflow-y: auto; }
+.panel-head { display: flex; align-items: center; gap: 8px; }
+.panel-head .btn.small { min-height: 30px; padding: 0 10px; font-size: 12px; }
+.fields2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+code { font-family: var(--mono); font-size: 12.5px; background: var(--soft); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; background: var(--surface); border-top: 1px solid var(--line);
+  padding-bottom: env(safe-area-inset-bottom, 0px); padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); z-index: 5; }
+nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); }
+.tab { min-height: 56px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; color: var(--muted); text-decoration: none; }
+.tab[aria-current="page"] { color: var(--accent); font-weight: 800; }
+
+.sheet-bg { position: fixed; inset: 0; background: rgba(20,22,26,.4); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
+.sheet { width: 100%; max-width: 480px; background: var(--surface); border-radius: 18px 18px 0 0; display: flex; flex-direction: column; gap: 12px;
+  padding: 22px max(20px, env(safe-area-inset-right, 0px)) calc(24px + env(safe-area-inset-bottom, 0px)) max(20px, env(safe-area-inset-left, 0px)); }
+.sheet h3 { margin: 0; font-size: 20px; font-weight: 800; }
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(72px + env(safe-area-inset-bottom, 0px)); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 10px; font-weight: 700; font-size: 14px; z-index: 30; max-width: calc(100% - 32px); }
+@media (prefers-reduced-motion: no-preference) { .sheet { animation: up .18s ease-out; } @keyframes up { from { transform: translateY(24px); opacity: .6; } } }
+</style>
+
+<div class="app">
+  <main class="main" id="view"></main>
+</div>
+<nav class="tabs" aria-label="Sections"><div class="inner">
+  <a class="tab" href="#panel" data-tab="panel">Machines</a>
+  <a class="tab" href="#log" data-tab="log">Log</a>
+  <a class="tab" href="#setup" data-tab="setup">Setup</a>
+</div></nav>
+<div id="overlay"></div>
+<div id="toast" class="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
+<script>
+  // View: the admin page (this file at /kinerex/) shows everything; the user page (/kinerex/user/, same code
+  // with <meta name="kinerex-view" content="user">) hides the Log tab, the live log, the functions panel,
+  // the battery log and the diagnostics, as a customer would see the app.
+  const USER = (document.querySelector('meta[name="kinerex-view"]') || {}).content === 'user';
+  if (USER) { const t = document.querySelector('.tab[data-tab="log"]'); if (t) t.remove(); document.documentElement.classList.add('user'); }
+(() => {
+  // ---------- state ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem('kinerex.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem('kinerex.' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  const onHttps = location.protocol === 'https:';
+  // Served by serve-app.command on the Mac: live mode, annexes found automatically.
+  // Only a page served from the home network (an IP address, localhost or a .local name) counts as the Mac.
+  // Anything else, even opened as http://, is the online app and shows the cloud sign-in.
+  const localHost = /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$)|\.local$/i.test(location.hostname);
+  const viaMac = location.protocol === 'http:' && localHost;
+  if (location.protocol === 'http:' && !localHost) location.replace('https://' + location.host + location.pathname + location.hash);
+  // Online (any network): annexes and app meet at an MQTT broker in the cloud. The login is kept on this device only.
+  const cloudCfg = viaMac ? null : store.get('cloud', null);
+  const cloud = !!(cloudCfg && cloudCfg.host);
+  const ROOT = 'kinerex';                       // topics: kinerex/<annex>/number/servo_angle/command ...
+  const defaults = [
+    { id: 'eye', name: 'Test plate · eye', host: 'kinerex-test.local', camera: true, confirm: true },
+    { id: 'c3', name: 'Test plate · finger', host: 'kinerex-c3.local', camera: false, confirm: false }
+  ];
+  const S = {
+    devices: viaMac ? store.get('found', []) : cloud ? store.get('cloudDevices', []) : store.get('devices', defaults),
+    demo: !viaMac && !cloud,
+    net: cloud ? 'connecting' : null,
+    tombs: store.get('tombs', {}),              // deleted position ids per board, with the time of deletion           // cloud link: connecting | online | offline | denied
+    searching: false,
+    log: store.get('log', []),
+    current: store.get('current', 'eye'),
+    status: {},           // id -> {state:'online'|'offline'|'demo', wifi}
+    angle: {},            // id -> servo level -100..100
+    demoValue: 46,        // demo display value
+    witness: null,        // {before, after, action, device}
+    positions: store.get('positions', {}),   // board host -> [{name, type:'press'|'move', angles:{servoId: -100..100}}]
+    adv: {}               // board host -> Advanced section open
+  };
+  // On the Mac server, positions and annex settings are also kept on the Mac (state.json), so the phone and the Mac share them.
+  let pulled = false, pushT;
+  const pushState = () => { clearTimeout(pushT); pushT = setTimeout(() => fetch('/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ positions: S.positions, devices: S.devices }) }).catch(() => {}), 400); };
+  const save = () => { store.set('positions', S.positions); store.set(viaMac ? 'found' : cloud ? 'cloudDevices' : 'devices', S.devices); store.set('log', S.log.slice(0, 40)); store.set('current', S.current);
+    if (viaMac && pulled) pushState(); if (cloud && pulled) pushCloud(); };
+  async function pullState() {
+    try {
+      const st = await (await fetch('/state')).json();
+      const sp = st.positions || {};
+      for (const h of new Set([...Object.keys(sp), ...Object.keys(S.positions)])) {
+        if (sp[h] && sp[h].length) S.positions[h] = sp[h];
+      }
+      for (const sd of st.devices || []) {
+        const d = S.devices.find(x => x.id === sd.id);
+        if (!d) S.devices.push(sd);
+        else ['name', 'move', 'rest', 'press', 'step', 'confirm', 'sync', 'camera'].forEach(k => { if (sd[k] !== undefined) d[k] = sd[k]; });
+      }
+    } catch (e) {}
+    pulled = true; save();
+  }
+  // Movement settings per annex: 'press' (rest/press angles) or 'turn' (step left/right).
+  const mv = d => Object.assign({ move: 'press', rest: -20, press: 40, step: 10 }, d);
+  const busy = {};
+  const dev = id => S.devices.find(d => d.id === id) || S.devices[0];
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const now = () => new Date().toTimeString().slice(0, 5);
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+  // ---------- demo camera: draws a panel so the flow can be tried without hardware ----------
+  function demoPhoto(id) {
+    const c = document.createElement('canvas'); c.width = 640; c.height = 480;
+    const g = c.getContext('2d');
+    g.fillStyle = '#C9CDD3'; g.fillRect(0, 0, 640, 480);
+    const sh = S.demoShift ? [Math.round((Math.random() - .5) * 40), Math.round((Math.random() - .5) * 30)] : [0, 0]; g.translate(sh[0], sh[1]);
+    g.fillStyle = '#B9BEC6'; g.fillRect(40, 60, 560, 360);
+    g.fillStyle = '#1B1E22'; g.fillRect(90, 110, 240, 110);
+    g.fillStyle = '#FF5A4E'; g.font = 'bold 72px monospace'; g.textAlign = 'center'; g.fillText(String(S.demoValue).padStart(2, '0'), 210, 192);
+    const lvl = (S.angle[id] || 0) / 100;
+    g.fillStyle = '#E8EAED'; g.beginPath(); g.arc(470, 165, 62, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = '#1F2328'; g.lineWidth = 8; g.beginPath(); g.moveTo(470, 165);
+    const a = -Math.PI / 2 + lvl * Math.PI * 0.75; g.lineTo(470 + Math.cos(a) * 52, 165 + Math.sin(a) * 52); g.stroke();
+    ['Start', 'Temp', 'Spin', 'Delay'].forEach((t, i) => {
+      g.fillStyle = '#F7F8FA'; g.beginPath(); g.arc(130 + i * 110, 320, 34, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#3A3F45'; g.font = 'bold 18px sans-serif'; g.fillText(t, 130 + i * 110, 378);
+    });
+    g.setTransform(1, 0, 0, 1, 0, 0); S.demoShift = true;
+    g.fillStyle = 'rgba(0,0,0,.35)'; g.font = 'bold 16px sans-serif'; g.textAlign = 'left'; g.fillText('DEMO CAMERA', 52, 448);
+    return c.toDataURL('image/jpeg', 0.8);
+  }
+
+  // ---------- online: MQTT broker (HiveMQ Cloud) ----------
+  // Each annex runs ESPHome's MQTT client with topic_prefix kinerex/<annex>. It publishes
+  // kinerex/<annex>/status (online/offline), .../number/<servo>/state and .../sensor/<x>/state,
+  // and listens on .../number/<servo>/command. Positions and annex settings for all phones sit in the
+  // retained message kinerex/app/state.
+  let mq = null;
+  const title = h => h.replace(/[-_]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()).replace(/^Kinerex\b/, 'KineRex');
+  function ensureBoard(h) {
+    if (!S.devices.some(d => d.host === h && !(d.servo > 1))) { S.devices.push({ id: h, name: title(h), host: h, camera: false, finger: true, confirm: false }); return true; }
+    return false;
+  }
+  function ensureServo(h, n) {
+    let added = ensureBoard(h);
+    if (n > 1 && !S.devices.some(d => d.id === `${h}#${n}`)) { S.devices.push({ id: `${h}#${n}`, name: `${title(h)} · servo ${n}`, host: h, servo: n, camera: false, finger: true, confirm: false }); added = true; }
+    return added;
+  }
+  let redrawT;
+  const redrawSoon = () => { clearTimeout(redrawT); redrawT = setTimeout(() => { if (!document.getElementById('overlay').innerHTML) render(); }, 250); };
+  function connectCloud() {
+    if (!window.mqtt) { S.net = 'offline'; render(); return; }
+    // EMQX Cloud Serverless: WebSocket over TLS on 8084; HiveMQ Cloud: 8884. Path /mqtt on both.
+    const url = `wss://${cloudCfg.host}:${cloudCfg.port || (/emqx/i.test(cloudCfg.host) ? 8084 : 8884)}/mqtt`;
+    mq = window.mqtt.connect(url, { username: cloudCfg.user, password: cloudCfg.pass, clientId: myId, reconnectPeriod: 4000, connectTimeout: 10000, clean: true });
+    let startT;
+    mq.on('connect', () => {
+      S.net = 'online'; render();
+      mq.subscribe([`${ROOT}/+/status`, `${ROOT}/+/number/+/state`, `${ROOT}/+/sensor/+/state`, `${ROOT}/+/text_sensor/+/state`, `${ROOT}/+/power`, `${ROOT}/+/photo`, `${ROOT}/+/select/+/state`, `${ROOT}/app/state`], () => {
+        // Retained messages arrive right after the subscription is confirmed. If no shared state comes, there is none yet.
+        clearTimeout(startT); startT = setTimeout(() => { if (!pulled) takeShared({}); }, 2500);
+      });
+    });
+    mq.on('reconnect', () => { if (S.net !== 'denied') { S.net = 'connecting'; redrawSoon(); } });
+    mq.on('offline', () => { if (S.net !== 'denied') { S.net = 'offline'; redrawSoon(); } });
+    mq.on('error', e => { if (/auth|Not authorized|Bad user/i.test(String(e && e.message))) { S.net = 'denied'; mq.end(true); render(); } });
+    mq.on('message', (topic, buf) => {
+      const t = topic.split('/');
+      if (t[2] === 'photo' && t.length === 3) {          // a JPEG from the annex's eye
+        const h = t[1]; ensureBoard(h);
+        S.devices.filter(d => d.host === h && !(d.servo > 1)).forEach(d => d.camera = true);
+        if (lastPhoto[h] && lastPhoto[h].startsWith('blob:')) URL.revokeObjectURL(lastPhoto[h]);
+        lastPhoto[h] = URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' })); lastPhoto[h + '_t'] = now(); checkDark(h, lastPhoto[h]); { const dd = S.devices.find(x => x.id === h || x.host === h); if (dd && (BTN[dd.host] || []).length) findButtons(dd).then(redrawSoon); }
+        (photoWait[h] || []).forEach(f => f(lastPhoto[h])); photoWait[h] = [];
+        save(); redrawSoon(); return;
+      }
+      const msg = buf.toString();
+      if (t[2] === 'select' && t[3] === 'eye_light_mode') { LIGHT[t[1]] = msg; redrawSoon(); return; }
+      if (t[1] === 'app' && t[2] === 'state') {
+        let st; try { st = JSON.parse(msg); } catch (e) { return; }
+        if (st.from === myId) return;                   // my own update coming back
+        clearTimeout(startT); takeShared(st); return;
+      }
+      const h = t[1]; let changed = false;
+      if (t[2] === 'power' && t.length === 3) { onPower(h, msg); redrawSoon(); return; }
+      if (t[2] === 'status') {
+        changed = ensureBoard(h);
+        const on = msg === 'online';
+        diagStatus(h, on);
+        if ((S.status[h] || {}).state !== (on ? 'online' : 'offline')) feed(h, on ? 'online' : 'offline', on ? 'good' : 'warn');
+        S.devices.filter(d => d.host === h).forEach(d => { S.status[d.id] = Object.assign({}, S.status[d.id], { state: on ? 'online' : 'offline' }); });
+        changed = true;
+      } else if (t[2] === 'number') {
+        const m = /^servo(?:_(\d+))?_angle$/.exec(t[3]); if (!m) return;
+        const n = m[1] ? +m[1] : 1; changed = ensureServo(h, n);
+        const id = n === 1 ? h : `${h}#${n}`; const v = parseFloat(msg);
+        if (isFinite(v) && Math.round(S.angle[id] ?? NaN) !== Math.round(v)) feed(h, `servo ${n} at ${Math.round(v)}`);
+        if (isFinite(v) && !busy[id]) S.angle[id] = v;
+      } else if (t[2] === 'sensor') {
+        const v = parseFloat(msg); if (!isFinite(v)) return;
+        const st = S.status[h] = Object.assign({ state: 'online' }, S.status[h]);
+        if (t[3] === 'battery') { st.bat = v; logBat(h, v); } else if (t[3] === 'battery_voltage') { if (st.volt == null || Math.abs(st.volt - v) >= 0.03) feed(h, `battery ${v.toFixed(2)} V`); st.volt = v; } else if (t[3] === 'wi-fi_signal') { if (st.wifi == null || Math.abs(st.wifi - v) >= 6) feed(h, `Wi-Fi ${Math.round(v)} dBm`); st.wifi = v; } else if (t[3] === 'uptime') diagUptime(h, v); else return;
+      } else if (t[2] === 'text_sensor') {
+        if (t[3] === 'reset_reason') { if ((DIAG[h] || {}).reason !== msg) feed(h, 'last restart: ' + reasonText(msg)); diagReason(h, msg); } else return;
+      }
+      if (changed) save();
+      redrawSoon();
+    });
+  }
+  const photoWait = {};
+  function cloudPhoto(d) {
+    if (!mq || !mq.connected) return Promise.resolve(null);
+    return new Promise(res => {
+      const done = url => { clearTimeout(t); res(url); };
+      const t = setTimeout(() => { photoWait[d.host] = (photoWait[d.host] || []).filter(f => f !== done); res(null); }, 10000);
+      (photoWait[d.host] = photoWait[d.host] || []).push(done);
+      mq.publish(`${ROOT}/${d.host}/photo/take`, '1', { qos: 0 });
+    });
+  }
+  // Positions brought over from the home (Mac) version: a link ending in #import=<base64url JSON {positions:{host:[...]}}>.
+  // They are added once (same name = already there) and then shared through the cloud like any other.
+  const pendingImport = (() => { const m = /^#import=([\w-]+)$/.exec(location.hash); if (!m) return null;
+    try { const b = m[1].replace(/-/g, '+').replace(/_/g, '/'); return JSON.parse(decodeURIComponent(escape(atob(b)))); } catch (e) { return null; } })();
+  function applyImport() {
+    if (!pendingImport) return;
+    let n = 0;
+    for (const [h, list] of Object.entries(pendingImport.positions || {})) {
+      const cur = S.positions[h] = S.positions[h] || [];
+      for (const p of list) if (!cur.some(q => q.name === p.name)) { cur.push(p); n++; }
+    }
+    history.replaceState(null, '', location.pathname + '#panel');
+    setTimeout(() => toast(n ? `${n} positions added` : 'Positions were already there'), 300);
+  }
+  // Shared positions: the retained message kinerex/app/state is the master copy. A device takes it as it comes
+  // (also later, live), and only publishes when its own positions differ from it (after teaching, renaming, deleting).
+  // A board whose list is empty in the shared copy keeps this device's list, so a fresh phone can never wipe it.
+  const pid = p => p.id || ('n:' + p.name);          // positions saved before ids existed are known by name
+  const myId = 'kinerex-app-' + Math.random().toString(16).slice(2, 10);
+  let sharedJson = null;
+  // Cloud annexes are named (finger-annex), never addresses: leave out demo and home-network entries.
+  const ownPositions = () => { const o = {};
+    for (const [h, l] of Object.entries(S.positions)) if (!/[.:]/.test(h) && l && l.length) o[h] = l; return o; };
+  const ownTombs = () => { const o = {}; for (const [h, m] of Object.entries(S.tombs)) if (!/[.:]/.test(h)) o[h] = m; return o; };
+  // Lists from two devices are joined, not replaced: every position keeps its id; the newer copy of an
+  // id wins, and an id deleted on any device stays deleted. No device can wipe another's positions.
+  function joinLists(a = [], b = [], tomb = {}) {
+    const by = new Map();
+    for (const p of [...a, ...b]) { const k = pid(p), q = by.get(k); if (!q || (p.t || 0) > (q.t || 0)) by.set(k, p); }
+    return [...by.values()].filter(p => !(tomb[pid(p)] >= (p.t || 0))).sort((x, y) => (x.c || 0) - (y.c || 0));
+  }
+  function takeShared(st) {
+    for (const [h, m] of Object.entries(st.deleted || {})) { const tb = S.tombs[h] = S.tombs[h] || {}; for (const [k, t] of Object.entries(m)) tb[k] = Math.max(tb[k] || 0, t); }
+    const own = ownPositions(), sp = st.positions || {};
+    for (const h of new Set([...Object.keys(own), ...Object.keys(sp)])) S.positions[h] = joinLists(own[h], sp[h], S.tombs[h]);
+    for (const sd of st.devices || []) { const d = S.devices.find(x => x.id === sd.id); if (!d) S.devices.push(sd); else ['name', 'move', 'rest', 'press', 'step', 'confirm', 'sync'].forEach(k => { if (sd[k] !== undefined) d[k] = sd[k]; }); }
+    store.set('tombs', S.tombs);
+    sharedJson = JSON.stringify([sp, st.deleted || {}]);
+    pulled = true; applyImport(); save(); redrawSoon();
+  }
+  const pushCloud = () => { clearTimeout(pushT); pushT = setTimeout(() => {
+    if (!mq || !mq.connected) return;
+    const own = ownPositions(), del = ownTombs(), j = JSON.stringify([own, del]);
+    if (j === sharedJson) return;
+    mq.publish(`${ROOT}/app/state`, JSON.stringify({ from: myId, v: 2, positions: own, deleted: del, devices: S.devices }), { retain: true, qos: 1 });
+    sharedJson = j;
+  }, 400); };
+  function cloudPost(d, kind, objectId, action, query) {
+    if (!mq || !mq.connected) return 'offline';
+    if ((S.status[d.host] || {}).state === 'offline') return 'offline';
+    const payload = kind === 'button' ? 'PRESS' : String((/value=([^&]+)/.exec(query || '') || [])[1] ?? '');
+    mq.publish(`${ROOT}/${d.host}/${kind}/${objectId}/command`, payload, { qos: 0 });
+    feed(d.host, `→ ${objectId.replace(/_angle$/, '').replace(/_/g, ' ')} ${payload}`, 'cmd');
+    return 'ok';
+  }
+
+  // ---------- talking to ESPHome (web_server REST) ----------
+  // On the Mac server every call goes through its /dev/ relay (no CORS problems).
+  const base = d => viaMac ? '/dev/' + d.host : 'http://' + d.host;
+  async function post(d, kind, objectId, name, action, query) {
+    if (S.demo) { await sleep(250); return 'demo'; }
+    if (cloud) return cloudPost(d, kind, objectId, action, query);
+    const q = query ? '?' + query : '';
+    for (const key of [objectId, encodeURIComponent(name)]) {
+      try {
+        const r = await fetch(`${base(d)}/${kind}/${key}/${action}${q}`, { method: 'POST' });
+        if (r.ok) return 'ok';
+        if (r.status !== 404) return 'error ' + r.status;
+      } catch (e) {
+        if (viaMac) return 'offline';
+        try { await fetch(`${base(d)}/${kind}/${objectId}/${action}${q}`, { method: 'POST', mode: 'no-cors' }); return 'sent'; } catch (e2) { return 'offline'; }
+      }
+    }
+    return 'not found';
+  }
+  async function ping(d) {
+    if (S.demo) { S.status[d.id] = { state: 'demo', wifi: -58, bat: d.servo > 1 ? undefined : 78 }; return; }
+    if (cloud) return;                       // the broker pushes status, Wi-Fi and battery by itself
+    try {
+      const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 3000);
+      const r = await fetch(`${base(d)}/sensor/wi-fi_signal`, { signal: ctl.signal }); clearTimeout(t);
+      if (viaMac && r.status === 502) throw new Error('unreachable');
+      let wifi = null; try { const j = await r.json(); wifi = j.value; } catch (e) {}
+      S.status[d.id] = { state: 'online', wifi };
+      // Battery charge, when the board reads it ('Battery' sensor in %).
+      if (!(d.servo > 1)) for (const k of ['battery', 'Battery']) {
+        try { const rb = await fetch(`${base(d)}/sensor/${k}`); if (rb.ok) { const jb = await rb.json(); if (typeof jb.value === 'number' && isFinite(jb.value)) { S.status[d.id].bat = jb.value; logBat(d.id, jb.value); } break; } } catch (e) {}
+      }
+    } catch (e) {
+      if (viaMac) { S.status[d.id] = { state: 'offline', wifi: null }; return; }
+      // CORS can hide a working device; a no-cors probe at least proves it answers.
+      try { await fetch(base(d) + '/', { mode: 'no-cors' }); S.status[d.id] = { state: 'online', wifi: null }; }
+      catch (e2) { S.status[d.id] = { state: 'offline', wifi: null }; }
+    }
+  }
+  async function snapshot(d) {
+    if (S.demo) return demoPhoto(d.id);
+    if (!d.camera) return null;
+    if (cloud) return cloudPhoto(d);          // online: the annex sends one JPEG through the broker
+    const url = viaMac ? `/dev/${d.host}:8081/?t=${Date.now()}` : `http://${d.host}:8081/?t=${Date.now()}`;
+    await new Promise(res => { const i = new Image(); i.onload = i.onerror = res; i.src = url; });
+    return url;
+  }
+  // Servo 1 is 'Servo angle'; further servos on the same board are 'Servo 2 angle', 'Servo 3 angle', ...
+  const setAngle = async (d, v) => { S.angle[d.id] = v; const n = d.servo || 1;
+    return n === 1 ? post(d, 'number', 'servo_angle', 'Servo angle', 'set', 'value=' + v)
+                   : post(d, 'number', `servo_${n}_angle`, `Servo ${n} angle`, 'set', 'value=' + v); };
+  const testPress = async d => {
+    const r = await post(d, 'button', 'test_press', 'Test press', 'press');
+    if (S.demo) S.demoValue = S.demoValue > 1 ? S.demoValue - 1 : 46;
+    return r;
+  };
+
+  // ---------- UI helpers ----------
+  function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 2200); }
+  function pill(st) {
+    if (!st) return '<span class="pill p-idle"><span class="dot"></span>Checking</span>';
+    if (st.state === 'online') return '<span class="pill p-good"><span class="dot"></span>Online</span>';
+    if (st.state === 'demo') return '<span class="pill p-info"><span class="dot"></span>Demo</span>';
+    return '<span class="pill p-warn"><span class="dot"></span>Offline</span>';
+  }
+  // ---------- battery log: every reading, with its time, kept on this device ----------
+  const BLOG = store.get('battlog', {}), BSTART = store.get('battstart', {});
+  function logBat(id, v) {
+    if (!isFinite(v)) return;
+    const now = Date.now(), L = BLOG[id] = BLOG[id] || [];
+    const last = L[L.length - 1];
+    if (last && now - last[0] < 60000 && Math.abs(last[1] - v) < 1) return;   // at most one point a minute
+    L.push([now, Math.round(v * 10) / 10]);
+    while (L.length && (now - L[0][0] > 7 * 864e5 || L.length > 4000)) L.shift();
+    if (!BSTART[id]) { BSTART[id] = now; store.set('battstart', BSTART); }
+    store.set('battlog', BLOG);
+  }
+  function battLogCard(d) {
+    const L = (BLOG[d.id] || []).filter(p => p[0] >= (BSTART[d.id] || 0));
+    const hm = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const day = t => new Date(t).toLocaleDateString([], { weekday: 'short' });
+    if (!L.length) return `<section class="card blog" aria-label="Battery log"><h2>Battery log</h2><p class="note">No reading yet. Readings are saved here while this app is open, about one a minute.</p><button class="btn small" id="bstart">Start new count</button></section>`;
+    const a = L[0], z = L[L.length - 1], dt = (z[0] - a[0]) / 36e5, dp = z[1] - a[1];
+    const rate = dt > 0.2 ? dp / dt : null, cap = 2000;
+    const t0 = a[0], t1 = Math.max(z[0], t0 + 60000), W = 300, H = 120, px = t => 6 + (W - 12) * (t - t0) / (t1 - t0), py = v => 16 + (H - 30) * (1 - v / 100);
+    const pts = L.map(p => px(p[0]).toFixed(1) + ',' + py(p[1]).toFixed(1)).join(' ');
+    const grid = [0, 50, 100].map(v => `<line x1="6" x2="${W - 6}" y1="${py(v)}" y2="${py(v)}" stroke="var(--soft)"/><text x="${W - 6}" y="${py(v) - 2}" text-anchor="end" font-size="9" fill="var(--muted)">${v} %</text>`).join('');
+    const full = rate && rate > 0.3 && z[1] < 99 ? `<span>Full in about <b>${Math.ceil((100 - z[1]) / rate)} h</b></span>` : '';
+    return `<section class="card blog" aria-label="Battery log"><h2>Battery log</h2>
+      <div class="row2"><span class="big">${Math.round(a[1])} → ${Math.round(z[1])} %</span><span class="big" style="color:${dp >= 0 ? 'var(--good)' : 'var(--warn)'}">${dp >= 0 ? '+' : ''}${Math.round(dp)} %</span></div>
+      <div class="row2 note"><span>Since ${day(a[0])} ${hm(a[0])}, ${dt.toFixed(1)} h</span><span>≈ ${dp >= 0 ? '+' : ''}${Math.round(dp / 100 * cap)} mAh of ${cap}</span>${rate != null ? `<span>${rate >= 0 ? '+' : ''}${rate.toFixed(1)} % per hour</span>` : ''}${full}</div>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Battery charge over time">${grid}<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/><circle cx="${px(z[0])}" cy="${py(z[1])}" r="3.5" fill="var(--accent)"/>
+        <text x="6" y="${H - 2}" font-size="9" fill="var(--muted)">${hm(a[0])}</text><text x="${W - 6}" y="${H - 2}" text-anchor="end" font-size="9" fill="var(--muted)">${hm(z[0])}</text></svg>
+      <p class="note">Saved while this app is open on this device. While charging the reading runs a little high; the true level shows 30 minutes after unplugging.</p>
+      <button class="btn small" id="bstart">Start new count</button></section>`;
+  }
+  function batt(st) {
+    if (!st || st.bat == null) return '';
+    const p = Math.max(0, Math.min(100, Math.round(st.bat)));
+    return `<span class="batt${p < 20 ? ' low' : ''}" title="Battery ${p} %"><svg viewBox="0 0 20 11" aria-hidden="true"><rect x=".5" y=".5" width="17" height="10" rx="2" fill="none" stroke="currentColor"/><rect x="18" y="3.5" width="1.5" height="4" fill="currentColor"/><rect x="2" y="2" width="${(14 * p / 100).toFixed(1)}" height="7" rx="1" fill="currentColor"/></svg>${p} %</span>`;
+  }
+  const lastPhoto = {};
+  // Light for the eye: firmware select eye_light_mode (photo = on only for the photo, on, off), set from the app.
+  const LIGHT = {}, DARK = {};
+  const LIGHT_OPTS = [['photo', 'With photo'], ['on', 'On'], ['off', 'Off']];
+  // A photo whose average brightness is very low is marked as too dark, so the app can say why nothing shows.
+  function checkDark(h, url) {
+    const img = new Image();
+    img.onload = () => { try {
+      const c = document.createElement('canvas'); c.width = 32; c.height = 24; const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, 32, 24); const px = g.getImageData(0, 0, 32, 24).data; let sum = 0;
+      for (let i = 0; i < px.length; i += 4) sum += 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+      const dark = sum / (px.length / 4) < 28; if (DARK[h] !== dark) { DARK[h] = dark; redrawSoon(); }
+    } catch (e) {} };
+    img.src = url;
+  }
+  const lightCtl = d => cloud && d.camera ? `<label class="lightsel">Light <select data-light="${esc(d.host)}" aria-label="Light for the eye of ${esc(d.name)}">${LIGHT_OPTS.map(([v, t]) => `<option value="${v}" ${(LIGHT[d.host] || 'photo') === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>` : '<span></span>';
+  const darkNote = d => DARK[d.host] ? `<p class="note darknote">Too dark to see. ${(LIGHT[d.host] || 'off') === 'off' ? 'Set Light to <b>With photo</b> (needs the white light on D5).' : 'The light is set, but the photo is still dark: check the LEDs on D5.'}</p>` : '';
+
+  // ---------- button recognition: teach by tapping, find by looking (8 Dec 2026) ----------
+  // A taught button = a greyscale crop of the photo around the tapped point (with its labels and neighbours).
+  // On every new photo the crop is searched again by normalised cross-correlation; the result shows
+  // where the button is now and how far it moved from where it was taught. No arm movement yet.
+  const BTN = store.get('buttons', {});     // host -> [{name, cx, cy, tw, th, tpl (base64 grey), W, H, angle, at}]
+  const FOUND = {};                         // host -> [{x, y, score}] for the current photo
+  const WW = 200, TS = 48;                  // working width of the grey image, template size (px at WW)
+  const UI = { teach: null, pending: null, busy: false };
+  async function greyOf(url) {
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const W = WW, H = Math.round(WW * img.naturalHeight / img.naturalWidth);
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    g.drawImage(img, 0, 0, W, H); const d = g.getImageData(0, 0, W, H).data;   // throws if the photo is from another origin
+    const px = new Float32Array(W * H);
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) px[j] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    return { W, H, px, nw: img.naturalWidth, nh: img.naturalHeight };
+  }
+  const b64of = a => { let s = ''; for (let i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s); };
+  const ofb64 = s => { const b = atob(s), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+  function cropTpl(G, cx, cy) {
+    const x0 = Math.max(0, Math.min(G.W - TS, Math.round(cx - TS / 2))), y0 = Math.max(0, Math.min(G.H - TS, Math.round(cy - TS / 2)));
+    const t = new Uint8Array(TS * TS);
+    for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) t[y * TS + x] = Math.round(G.px[(y0 + y) * G.W + x0 + x]);
+    return { tpl: b64of(t), ox: cx - x0, oy: cy - y0 };   // ox, oy: button centre inside the crop
+  }
+  // Match of template t (Z x Z) in grey image G. Score = normalised cross-correlation (-1..1).
+  // Picks the best candidate with a small penalty for distance from the taught point (px, py), because the
+  // arm arrives near the taught pose; flags a look-alike when another place scores almost as well.
+  function matchTpl(G, t, Z, px, py) {
+    const n = Z * Z; let tm = 0; for (let i = 0; i < n; i++) tm += t[i]; tm /= n;
+    const tz = new Float32Array(n); let tv = 0; for (let i = 0; i < n; i++) { tz[i] = t[i] - tm; tv += tz[i] * tz[i]; }
+    if (tv < 1) return { x: 0, y: 0, score: 0, alike: false };
+    const W = G.W, H = G.H, I = G.px, S1 = new Float64Array((W + 1) * (H + 1)), S2 = new Float64Array((W + 1) * (H + 1));
+    for (let y = 0; y < H; y++) { let r1 = 0, r2 = 0; for (let x = 0; x < W; x++) { const v = I[y * W + x]; r1 += v; r2 += v * v;
+      S1[(y + 1) * (W + 1) + x + 1] = S1[y * (W + 1) + x + 1] + r1; S2[(y + 1) * (W + 1) + x + 1] = S2[y * (W + 1) + x + 1] + r2; } }
+    const box = (A, x, y) => A[(y + Z) * (W + 1) + x + Z] - A[y * (W + 1) + x + Z] - A[(y + Z) * (W + 1) + x] + A[y * (W + 1) + x];
+    const NX = W - Z + 1, NY = H - Z + 1, map = new Float32Array(NX * NY).fill(-2);
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+      const s1 = box(S1, x, y), s2 = box(S2, x, y), iv = s2 - s1 * s1 / n; if (iv < 1) continue;
+      let cr = 0; for (let ty = 0; ty < Z; ty++) { const row = (y + ty) * W + x, tr = ty * Z; for (let tx = 0; tx < Z; tx++) cr += tz[tr + tx] * I[row + tx]; }
+      map[y * NX + x] = cr / Math.sqrt(tv * iv);
+    }
+    let best = null, be = -9;
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+      const sc = map[y * NX + x]; if (sc < -1) continue;
+      const d = Math.hypot(x - px, y - py) / W, e = sc - 0.3 * d;          // nearer wins between look-alikes
+      if (e > be) { be = e; best = { x, y, score: sc }; }
+    }
+    if (!best) return { x: 0, y: 0, score: 0, alike: false };
+    // Close call: somewhere else (a look-alike) scores almost as well, distance penalty included.
+    let second = -9;
+    for (let y = 0; y < NY; y++) for (let x = 0; x < NX; x++) {
+      const sc = map[y * NX + x]; if (sc < -1 || Math.hypot(x - best.x, y - best.y) <= Z * 0.6) continue;
+      second = Math.max(second, sc - 0.3 * Math.hypot(x - px, y - py) / W);
+    }
+    return { ...best, alike: second >= be - 0.02 };
+  }
+  async function findButtons(d) {
+    const list = BTN[d.host] || [], ph = lastPhoto[d.id];
+    if (!list.length || !ph) { FOUND[d.host] = []; return; }
+    try {
+      const G = await greyOf(ph);
+      FOUND[d.host] = list.map(b => { const Z = b.tw || 36, m = matchTpl(G, ofb64(b.tpl), Z, b.cx - b.ox, b.cy - b.oy); return { x: m.x + b.ox, y: m.y + b.oy, score: m.score, alike: m.alike, W: G.W, H: G.H }; });
+    } catch (e) { FOUND[d.host] = []; toast('This photo cannot be read here (other address)'); }
+  }
+  const verdictOf = sc => sc >= 0.75 ? ['found', 'good'] : sc >= 0.5 ? ['unsure', 'warn'] : ['not found', 'bad'];
+  // Map a tap on the photo (object-fit: cover) to working-image coordinates.
+  function tapToWork(img, ev, W) {
+    const r = img.getBoundingClientRect(), nw = img.naturalWidth, nh = img.naturalHeight, sc = Math.max(r.width / nw, r.height / nh);
+    const x = (ev.clientX - r.left - (r.width - nw * sc) / 2) / sc, y = (ev.clientY - r.top - (r.height - nh * sc) / 2) / sc;
+    return { x: x * W / nw, y: y * W / nw };
+  }
+  function overlay(d) {
+    const list = BTN[d.host] || [], f = FOUND[d.host] || [], ph = lastPhoto[d.id];
+    if (!ph || (!list.length && !UI.pending)) return '';
+    const W = WW, H = (list[0] && list[0].H) || (f[0] && f[0].H) || 150;
+    let g = '';
+    list.forEach((b, i) => {
+      g += `<circle cx="${b.cx}" cy="${b.cy}" r="7" fill="none" stroke="#fff" stroke-width="1.2" stroke-dasharray="2 2" opacity=".8"/>`;
+      const m = f[i]; if (!m) return; let [, cls] = verdictOf(m.score); if (m.alike && cls === 'good') cls = 'warn';
+      const col = cls === 'good' ? '#2fd37a' : cls === 'warn' ? '#ffb020' : '#ff5a4e';
+      g += `<line x1="${b.cx}" y1="${b.cy}" x2="${m.x}" y2="${m.y}" stroke="${col}" stroke-width="1"/><circle cx="${m.x}" cy="${m.y}" r="9" fill="none" stroke="${col}" stroke-width="2"/>
+        <text x="${m.x + 11}" y="${m.y + 3}" font-size="8" font-weight="800" fill="${col}" stroke="#000" stroke-width=".4" paint-order="stroke">${esc(b.name)}</text>`;
+    });
+    if (UI.pending && UI.pending.dev === d.id) g += `<circle cx="${UI.pending.x}" cy="${UI.pending.y}" r="9" fill="none" stroke="#4da3ff" stroke-width="2"/><rect x="${UI.pending.x - TS / 2}" y="${UI.pending.y - TS / 2}" width="${TS}" height="${TS}" fill="none" stroke="#4da3ff" stroke-width="1" stroke-dasharray="3 2"/>`;
+    return `<svg class="ovl" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${g}</svg>`;
+  }
+  function buttonsCard(d) {
+    const list = BTN[d.host] || [], f = FOUND[d.host] || [], ph = lastPhoto[d.id];
+    const rows = list.map((b, i) => {
+      const m = f[i]; let res = '<span class="muted">no search yet</span>';
+      if (m) { let [v, cls] = verdictOf(m.score); if (m.alike && cls === 'good') { v = 'look-alike nearby'; cls = 'warn'; } const dx = Math.round((m.x - b.cx) / b.W * 100), dy = Math.round((m.y - b.cy) / b.W * 100);
+        const mv = Math.abs(dx) + Math.abs(dy) <= 1 ? 'same place as taught' : `moved ${Math.abs(dx)} % ${dx >= 0 ? 'right' : 'left'}, ${Math.abs(dy)} % ${dy >= 0 ? 'down' : 'up'}`;
+        res = `<span class="bv ${cls}">${v} · ${m.score.toFixed(2)}</span> <span class="muted">${cls === 'bad' ? '' : mv}</span>`; }
+      return `<li><b>${esc(b.name)}</b> ${res}<span class="brow"><button class="btn small" data-bdel="${i}" aria-label="Delete ${esc(b.name)}">Delete</button></span></li>`;
+    }).join('');
+    const pend = UI.pending && UI.pending.dev === d.id
+      ? `<div class="field"><label for="bname">Name of this button</label><input type="text" id="bname" maxlength="40" placeholder="e.g. Boiler ON" autocomplete="off"></div>
+         <div class="btns"><button class="btn primary" id="bsave">Save button</button><button class="btn" id="bcancel">Cancel</button></div>`
+      : '';
+    const tapping = UI.teach === d.id && !UI.pending;
+    return `<section class="card" aria-label="Buttons">
+      <h2>Buttons</h2>
+      <p class="note">Teach a button by tapping it on the photo. On every new photo the annex looks for it again and shows where it is now. Pressing by recognition comes next; for now this only finds.</p>
+      ${!ph ? '<p class="note">Take a photo first.</p>' : ''}
+      ${list.length ? `<ul class="blist">${rows}</ul>` : ''}
+      ${pend}
+      ${!pend ? `<div class="btns">${ph ? `<button class="btn ${tapping ? 'primary' : ''}" id="bteach">${tapping ? 'Tap the button on the photo…' : 'Teach a button'}</button>` : '<span></span>'}${list.length && ph ? `<button class="btn" id="bfind" ${UI.busy ? 'disabled' : ''}>${UI.busy ? 'Looking…' : 'Find on this photo'}</button>` : '<span></span>'}</div>` : ''}
+    </section>`;
+  }
+  function modePill() {
+    if (S.demo) return '<span class="pill p-info"><span class="dot"></span>Demo</span>';
+    if (!cloud) return '<span class="pill p-good"><span class="dot"></span>Local</span>';
+    const m = { online: ['p-good', 'Online'], connecting: ['p-warn', 'Connecting…'], offline: ['p-bad', 'No connection'], denied: ['p-bad', 'Login refused'] }[S.net] || ['p-warn', '…'];
+    return `<span class="pill ${m[0]}"><span class="dot"></span>${m[1]}</span>`;
+  }
+  function addLog(entry) { const e = Object.assign({ time: now() }, entry); S.log.unshift(e); save(); return e; }
+
+  // ---------- connection log: offline / back online / restarted, with the reason the annex reports ----------
+  // Uptime gives the moment of the last start (now − uptime), so a restart is found even if this app was closed at the time.
+  const DIAG = store.get('diag', {});
+  const hm = t => { const d = new Date(t), td = new Date(); const s = d.toTimeString().slice(0, 5); return d.toDateString() === td.toDateString() ? s : d.toLocaleDateString([], { weekday: 'short' }) + ' ' + s; };
+  const annexName = h => { const d = S.devices.find(x => x.host === h && !(x.servo > 1)); return d ? d.name : h; };
+  const pendingRestart = {};
+  const reasonText = r => { const x = String(r || '').toLowerCase(); return /brown/.test(x) ? 'brownout (supply voltage dipped)' : /power.?on/.test(x) ? 'power switched on' : /software|esp_restart|reboot/.test(x) ? 'software restart (e.g. a new install)' : /watchdog|wdt/.test(x) ? 'watchdog (the program hung)' : /panic|exception/.test(x) ? 'crash' : (r || 'reason not reported yet'); };
+  function diagSave() { store.set('diag', DIAG); }
+  function diagStatus(h, on) {
+    const D = DIAG[h] = DIAG[h] || {};
+    const was = D.online;
+    D.online = on; diagSave();
+    if (was === undefined || was === on) return;            // first message, or no change
+    if (!on) { D.offAt = Date.now(); addLog({ what: annexName(h) + ': went offline', result: 'Offline' }); }
+    else addLog({ what: annexName(h) + ': back online' + (D.offAt ? ' after ' + Math.max(1, Math.round((Date.now() - D.offAt) / 60000)) + ' min' : ''), result: 'Online' });
+  }
+  function diagUptime(h, sec) {
+    const D = DIAG[h] = DIAG[h] || {};
+    const boot = Date.now() - sec * 1000;
+    D.uptime = sec; D.upAt = Date.now();
+    if (D.boot && boot - D.boot > 120000) {                  // a start later than the one we knew: it restarted
+      const e = { what: annexName(h) + ': restarted at ' + hm(boot) + ' · ' + reasonText(D.reason), result: 'Restarted' };
+      pendingRestart[h] = { e: addLog(e), t: Date.now() }; D.lastRestart = boot;
+    }
+    if (!D.boot || Math.abs(boot - D.boot) > 120000) D.boot = boot;
+    diagSave();
+  }
+  function diagReason(h, r) {
+    const D = DIAG[h] = DIAG[h] || {};
+    D.reason = r;
+    const p = pendingRestart[h];
+    if (p && Date.now() - p.t < 180000) { p.e.what = p.e.what.replace(/ · .*$/, ' · ' + reasonText(r)); delete pendingRestart[h]; save(); }
+    diagSave();
+  }
+  // ---------- live feed per annex: every message and command with its second ----------
+  const FEED = store.get('feed', {});
+  let feedSaveT;
+  function feed(h, x, k) {
+    const L = FEED[h] = FEED[h] || [];
+    L.unshift({ t: Date.now(), x, k: k || '' });
+    if (L.length > 80) L.length = 80;
+    clearTimeout(feedSaveT); feedSaveT = setTimeout(() => store.set('feed', FEED), 1500);
+  }
+  function onPower(h, msg) {
+    let p; try { p = JSON.parse(msg); } catch (e) { return; }
+    const st = S.status[h] = Object.assign({}, S.status[h]);
+    const was = st.power && st.power.state;
+    p.at = Date.now(); st.power = p;
+    if (p.state === 'sleep') {
+      const next = p.minutes ? hm(Date.now() + p.minutes * 60000) : '';
+      const why = p.reason === 'low_battery' ? `low battery${p.v ? ' ' + Number(p.v).toFixed(2) + ' V' : ''}` : (p.reason || 'sleep mode');
+      feed(h, `asleep: ${why}${next ? ', next check ' + next : ''}`, 'warn');
+      if (was !== 'sleep') addLog({ what: `${annexName(h)}: asleep, ${why}${next ? ', next check ' + next : ''}`, result: 'Asleep' });
+    } else if (p.state === 'ready' && was && was !== 'ready') feed(h, 'awake, ready', 'good');
+  }
+  function liveCard(d) {
+    const h = d.host, st = S.status[d.id] || {}, D = DIAG[h] || {}, P = st.power;
+    const tm = t => new Date(t).toTimeString().slice(0, 8);
+    const L = (BLOG[d.id] || []).filter(p => Date.now() - p[0] < 20 * 60000);
+    const rate = L.length > 2 && (L[L.length - 1][0] - L[0][0]) > 5 * 60000 ? (L[L.length - 1][1] - L[0][1]) / ((L[L.length - 1][0] - L[0][0]) / 36e5) : null;
+    const power = !P ? '–' : P.state === 'sleep' ? `asleep (${P.reason === 'low_battery' ? 'low battery' : esc(P.reason || '')})${P.minutes ? ', next check ' + hm(P.at + P.minutes * 60000) : ''}` : 'ready';
+    const bat = st.bat != null || st.volt != null ? `${st.volt != null ? st.volt.toFixed(2) + ' V' : ''}${st.bat != null ? ' · ' + Math.round(st.bat) + ' %' : ''}${rate != null ? ` · ${rate >= 0 ? '+' : ''}${rate.toFixed(0)} %/h` : ''}` : '–';
+    let up = '–';
+    if (D.uptime != null) { const u = D.uptime + (Date.now() - D.upAt) / 1000; up = `${hm(D.boot)} (${Math.floor(u / 3600) ? Math.floor(u / 3600) + ' h ' : ''}${Math.floor(u % 3600 / 60)} min)`; }
+    const items = (FEED[h] || []).slice(0, 40).map(e => `<li><time>${tm(e.t)}</time><span class="${e.k === 'warn' ? 'warn' : e.k === 'good' ? 'good' : ''}">${esc(e.x)}</span></li>`).join('');
+    return `<section class="card live" aria-label="Live: ${esc(d.name)}">
+      <div class="row"><h2>Live · ${esc(d.name)}</h2><span class="panel-head">${pill(st.state ? st : null)}</span></div>
+      <dl class="kv"><dt>Power</dt><dd>${power}</dd><dt>Battery</dt><dd>${bat}</dd><dt>Wi-Fi</dt><dd>${st.wifi != null ? Math.round(st.wifi) + ' dBm' : '–'}</dd><dt>Running since</dt><dd>${up}</dd><dt>Last restart</dt><dd>${D.reason ? esc(reasonText(D.reason)) : '–'}</dd></dl>
+      <ol class="feed" aria-label="Newest events first">${items || '<li><span>Waiting for the first message…</span></li>'}</ol>
+    </section>`;
+  }
+  // ---------- what this annex can do: main functions of software and hardware, with their state ----------
+  // "active" = the annex has reported it; "installed" = in the firmware file, waiting for its first report; "next" = planned
+  function infoCard(d) {
+    const h = d.host, st = S.status[d.id] || {}, D = DIAG[h] || {};
+    const seen = { power: !!st.power, diag: D.uptime != null, bat: st.bat != null || st.volt != null, photo: !!lastPhoto[h], online: st.state === 'online' || st.state === 'offline' };
+    const tag = k => k === 'on' ? '<span class="tag t-on">active</span>' : k === 'wait' ? '<span class="tag t-wait">installed</span>' : '<span class="tag t-next">next</span>';
+    const li = (k, name, desc) => `<li>${tag(k)}<span><b>${name}</b> <span class="d">${desc}</span></span></li>`;
+    return `<section class="card info" aria-label="What ${esc(d.name)} can do">
+      <div class="row"><h2>${esc(d.name)} · functions</h2></div>
+      <h3>Software on the annex</h3>
+      <ul>
+        ${li(seen.power ? 'on' : 'wait', 'Ready mode', 'stays connected, Wi-Fi dozes between messages; commands arrive within about 1 s')}
+        ${li(seen.power ? 'on' : 'wait', 'Low-battery guard', 'two readings under 3.40 V a minute apart: warns the app, sleeps 30 min, checks again')}
+        ${li(seen.diag ? 'on' : 'wait', 'Diagnostics', 'running since and the reason of the last restart (brownout, new install, crash)')}
+        ${li(seen.bat ? 'on' : 'wait', 'Battery reading', 'voltage and % every 30 s through the D4 divider')}
+        ${li(seen.photo ? 'on' : 'wait', 'Eye', 'photo on request, 800 × 600, sent through the cloud')}
+        ${li(LIGHT[h] ? 'on' : 'next', 'Light for the eye', 'white LEDs on D5, on with the photo, on or off; set under the photo; dark photos are flagged')}
+        ${li((BTN[h] || []).length ? 'on' : 'next', 'Buttons by recognition', 'teach by tapping on the photo, found again on every new photo; pressing by recognition next')}
+        ${li('on', 'Joints', 'J1–J3 smooth moves of 0.6–0.8 s, J4 finger roll; motors switch off 2 s after a move')}
+        ${li(seen.online ? 'on' : 'wait', 'Cloud link', 'EMQX in Frankfurt over TLS; the broker reports offline the moment it drops')}
+        ${li('next', 'Sleep mode', 'deep sleep, wakes every 30 s for waiting commands; Wake up button for 5 min of instant response')}
+        ${li('next', 'Staggered starts', 'joints start 0.1–0.2 s apart so their start-up currents do not add up')}
+      </ul>
+      <h3>App</h3>
+      <ul>
+        ${li('on', 'Positions', 'taught positions shared between all your devices; a position moves its joints one after another')}
+        ${li('on', 'Logs', 'connection log, battery log with charge counter, and this live feed')}
+      </ul>
+      <h3>Hardware</h3>
+      <ul>
+        ${li('on', 'Brain and eye', 'XIAO ESP32-S3 Sense; camera on a ribbon, under the arm link in the product')}
+        ${li('on', 'Battery', 'LiPo 2000 mAh with protection; charges over the XIAO USB-C at about 50 mA')}
+        ${li('on', 'Servo power', 'MT3608 boost to 5.0 V for the servos')}
+        ${li('wait', 'Supercaps', '2 × 10 F in series on the 5 V servo rail, 47 kΩ balancing each; carry the start-up spikes')}
+        ${li('wait', 'Solar', '0.8 W panel through the HW-736 (CN3065) charger to the battery')}
+        ${li('next', 'Stronger boost', 'Pololu U3V40F5, about 2.3–2.5 A at 5 V, replaces the MT3608')}
+        ${li('next', 'Brain buffer', '470 µF at the XIAO battery pads, rides through what is left of a dip')}
+      </ul>
+      <p class="note"><b>active</b> reported by the annex · <b>installed</b> fitted or in the firmware, not reported yet · <b>next</b> planned</p>
+    </section>`;
+  }
+  function diagRows(d) {
+    const D = DIAG[d.host]; if (!D || D.uptime == null) return '';
+    const up = D.uptime + (Date.now() - D.upAt) / 1000, hrs = Math.floor(up / 3600), min = Math.floor(up % 3600 / 60);
+    return `<dt>Running since</dt><dd>${hm(D.boot)} (${hrs ? hrs + ' h ' : ''}${min} min)</dd><dt>Last restart reason</dt><dd>${esc(reasonText(D.reason))}</dd>`;
+  }
+
+  // ---------- views ----------
+  function home() {
+    const banner = onHttps
+      ? `<div class="banner"><b>Demo only here</b>This page is opened from claude.ai, which cannot reach devices on your home network. Open the downloaded file from your Mac to control the test plate.</div>`
+      : (S.searching ? `<div class="banner"><b>Looking for annexes…</b>Checking your Wi-Fi for KineRex boards. This takes a few seconds.</div>`
+        : (viaMac && !S.devices.length ? `<div class="banner"><b>No annexes yet</b>Plug in a board, wait until it is on the Wi-Fi, then tap Search again.</div>` : ''));
+    const items = S.devices.map(d => {
+      const st = S.status[d.id];
+      const ph = lastPhoto[d.id];
+      const thumb = ph ? `<img src="${esc(ph)}" alt="">` : (d.camera ? 'EYE' : 'FINGER');
+      return `<button class="machine" data-open="${esc(d.id)}">
+        <span class="thumb" aria-hidden="true">${thumb}</span>
+        <span class="m-text"><span class="m-name">${esc(d.name)}</span>
+        <span class="m-sub">${esc(d.host)}${st && st.wifi != null ? ' · Wi-Fi ' + Math.round(st.wifi) + ' dBm' : ''}</span>
+        ${pill(st)}</span></button>`;
+    }).join('');
+    return `<header class="top"><div class="row"><p class="eyebrow">KineRex${USER ? '' : ' · Admin'} · ${S.devices.length} annexes</p>${modePill()}</div><h1>Machines</h1></header>
+      ${banner}
+      <section class="machines" aria-label="Annexes">${items}</section>
+      <p class="note">Tap an annex to see its photo, move its finger and run a press with before-and-after proof.</p>
+      ${viaMac ? `<button class="btn small" id="search" ${S.searching ? 'disabled' : ''}>${S.searching ? 'Searching…' : 'Search again'}</button>` : ''}`;
+  }
+
+  function panel() {
+    // Controls for one servo: Press/Turn switch, then its buttons.
+    const ctl = (d0, label) => {
+      const d = mv(d0); const a = S.angle[d.id] ?? (d.move === 'press' ? d.rest : 0);
+      const seg = `<div class="ctl-sub">${label ? `<b class="servo-label">${esc(label)}</b>` : ''}<span class="seg" role="group" aria-label="Movement of ${esc(d.name)}">
+          <button class="${d.move !== 'turn' ? 'on' : ''}" data-mode="press" data-id="${esc(d.id)}" aria-pressed="${d.move !== 'turn'}">Press</button>
+          <button class="${d.move === 'turn' ? 'on' : ''}" data-mode="turn" data-id="${esc(d.id)}" aria-pressed="${d.move === 'turn'}">Turn</button></span>
+          <label class="sync" title="Move together with every other servo that has Sync ticked"><input type="checkbox" data-sync="${esc(d.id)}" ${d.sync ? 'checked' : ''}> Sync</label>${label ? '' : `<span>${esc(d.host)}</span>`}</div>`;
+      const body = d.move === 'turn'
+        ? `<div class="readout" aria-live="polite">${a}</div>
+           <div class="btns3"><button class="btn" data-step="-1" data-id="${esc(d.id)}" aria-label="Turn left">◀ ${d.step}</button>
+           <button class="btn" data-center="${esc(d.id)}">Center</button>
+           <button class="btn" data-step="1" data-id="${esc(d.id)}" aria-label="Turn right">${d.step} ▶</button></div>
+           <input type="range" min="-100" max="100" step="1" value="${a}" data-turn="${esc(d.id)}" aria-label="Angle of ${esc(d.name)}">
+           <button class="btn" data-sweep="${esc(d.id)}" ${busy[d.id] ? 'disabled' : ''}>${busy[d.id] ? 'Turning…' : 'Full turn'}</button>`
+        : `<div class="btns"><button class="btn big" data-rest="${esc(d.id)}" ${busy[d.id] ? 'disabled' : ''}>Rest</button>
+           <button class="btn big primary" data-press="${esc(d.id)}" ${busy[d.id] ? 'disabled' : ''}>${busy[d.id] ? 'Pressing…' : 'Press'}</button></div>
+           <p class="note">Rest ${d.rest} · Press ${d.press}</p>`;
+      return `<div class="ctl${d.sync ? ' synced' : ''}" data-ctl="${esc(d.id)}">${seg}${body}</div>`;
+    };
+    // One card per board; a board's extra servos sit inside its card.
+    const boards = S.devices.filter(d => !(d.servo > 1));
+    const cards = boards.map(d => {
+      const st = S.status[d.id];
+      const extras = S.devices.filter(x => x.host === d.host && x.servo > 1).sort((a, b) => a.servo - b.servo);
+      const head = `<div class="row"><button class="linkname" data-open="${esc(d.id)}" aria-label="Details for ${esc(d.name)}">${esc(d.name)} ›</button><span class="panel-head">${batt(st)}${pill(st)}</span></div>`;
+      const ph = lastPhoto[d.host];
+      const eye = d.camera
+        ? `<section class="photo" aria-label="Photo from the eye of ${esc(d.name)}">${ph ? `<img src="${esc(ph)}" alt="Latest photo from ${esc(d.name)}">` : '<div class="empty">No photo yet. Tap Take photo.</div>'}
+           <div class="cap"><span>EYE · SNAPSHOT</span><span>${esc(lastPhoto[d.host + '_t'] || '')}</span></div></section>
+           ${darkNote(d)}<div class="btns"><button class="btn small" data-snap="${esc(d.id)}">Take photo</button>${!S.demo && !cloud ? `<a class="btn small" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="http://${esc(d.host)}:8080" target="_blank" rel="noopener">Live view</a>` : lightCtl(d)}</div>`
+        : '';
+      const ctls = extras.length
+        ? `<div class="ctls-multi">${ctl(d, 'Servo 1') + extras.map(x => ctl(x, 'Servo ' + x.servo)).join('')}</div>`
+        : ctl(d);
+      // taught positions as the main controls; the servo controls move into Advanced
+      const list = S.positions[d.host] || [];
+      // The position the finger is at now: every joint's current angle equals the saved one (the roll is ignored).
+      const here = p => { const ks = Object.keys(p.angles).filter(k => { const x = S.devices.find(y => y.id === k); return x && !isRoll(x); });
+        return ks.length > 0 && ks.every(k => Math.round(S.angle[k] ?? NaN) === Math.round(p.angles[k])); };
+      const posRow = `<div class="posrow">${list.map((p, i) => { const at = busy['pos' + d.host] === undefined && here(p);
+        return `<button class="btn pos${busy['pos' + d.host] === i ? ' primary' : ''}${at ? ' here' : ''}" data-run="${esc(d.host)}" data-i="${i}" ${busy['pos' + d.host] !== undefined ? 'disabled' : ''} ${at ? 'aria-current="true" title="The finger is here now"' : ''}><b>${i + 1}</b>${esc(p.name)}</button>`; }).join('')}
+        ${extras.length >= 2 ? `<button class="btn pos" data-teach="${esc(d.id)}">Move finger</button>` : ''}<button class="btn teach" data-teach="${esc(d.id)}">${list.length ? 'Teach' : 'Teach first position'}</button></div>`;
+      const open = S.adv[d.host] ?? !list.length;
+      return `<section class="card" aria-label="${esc(d.name)}">${head}${extras.length ? `<div class="ctl-sub"><span>${esc(d.host)}</span></div>` : ''}${eye}${posRow}
+        <details class="adv" data-adv="${esc(d.host)}" ${open ? 'open' : ''}><summary>Advanced: servo controls</summary>${ctls}</details></section>${!USER && (cloud || S.demo) ? liveCard(d) : ''}${!USER && d.host === 'finger-annex' ? infoCard(d) : ''}`;
+    }).join('');
+    return `<header class="top"><div class="row"><p class="eyebrow">KineRex${USER ? '' : ' · Admin'} · ${boards.length} annexes</p><span class="panel-head">${viaMac ? `<button class="btn small" id="search" ${S.searching ? 'disabled' : ''}>${S.searching ? 'Searching…' : 'Search again'}</button>` : ''}${modePill()}</span></div><h1>Machines</h1>${S.devices.filter(x => x.sync).length > 1 ? `<p class="note sync-note">Sync on: ${S.devices.filter(x => x.sync).length} servos move together.</p>` : ''}</header>
+      ${cards ? `<div class="grid2">${cards}</div>` : '<p class="note">No annexes yet. Tap Search again.</p>'}`;
+  }
+
+  function annex() {
+    const d = dev(S.current); const st = S.status[d.id]; const v = S.angle[d.id] || 0;
+    const ph = lastPhoto[d.id];
+    const photo = d.camera || S.demo
+      ? `<section class="photo${UI.teach === d.id && !UI.pending ? ' tap' : ''}" aria-label="Photo from the eye">${ph ? `<img src="${esc(ph)}" alt="Latest photo from the eye" id="eyeimg">` : '<div class="empty">No photo yet. Tap Take photo.</div>'}${overlay(d)}
+         <div class="cap"><span>${UI.teach === d.id && !UI.pending ? 'TAP THE BUTTON' : 'EYE · SNAPSHOT'}</span><span id="snapTime">${esc(lastPhoto[d.id + '_t'] || '')}</span></div></section>
+         ${darkNote(d)}<div class="btns"><button class="btn small" id="snap">Take photo</button>${!S.demo && !cloud ? `<a class="btn small" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="http://${esc(d.host)}:8080" target="_blank" rel="noopener">Live view for aiming</a>` : lightCtl(d)}</div>`
+      : `<div class="card"><p class="note">This annex has no eye. Pair it with the test plate eye for photo proof.</p></div>`;
+    return `<header class="top"><p class="eyebrow">${esc(d.host)}</p><div class="row"><h1>${esc(d.name)}</h1><span class="panel-head">${batt(st)}${pill(st)}</span></div></header>
+      ${photo}
+      ${d.camera || S.demo ? buttonsCard(d) : ''}
+      <section class="card" aria-label="Finger">
+        <h2>Finger</h2>
+        <div class="slider"><label for="angle">Servo position <output id="angleOut">${v}</output></label>
+        <input type="range" id="angle" min="-100" max="100" step="1" value="${v}"></div>
+        <div class="btns"><button class="btn" id="press">Test press</button><button class="btn primary" id="proof">Press with proof</button></div>
+        <p class="note">Press with proof takes a photo, presses, waits a moment and takes a second photo, so you can judge the result.</p>
+      </section>
+      ${S.witness && S.witness.device === d.id ? witnessCard() : ''}
+      <section class="card" aria-label="Status"><h2>Status</h2>
+        <dl class="kv"><dt>Connection</dt><dd>${st ? esc(st.state) : 'checking'}</dd><dt>Wi-Fi signal</dt><dd>${st && st.wifi != null ? Math.round(st.wifi) + ' dBm' : '–'}</dd><dt>Safety class of the press</dt><dd>${d.confirm ? 'confirm first' : 'safe'}</dd>${USER ? '' : diagRows(d)}</dl>
+        <button class="btn small" id="recheck">Check connection</button>
+      </section>
+      ${!USER && !(d.servo > 1) && (st && st.bat != null || (BLOG[d.id] || []).length) ? battLogCard(d) : ''}`;
+  }
+
+  function witnessCard() {
+    const w = S.witness;
+    return `<section class="card" aria-label="Witness">
+      <h2>Witness · ${esc(w.action)}</h2>
+      <div class="witness">
+        <figure><figcaption>Before · ${esc(w.t0)}</figcaption>${w.before ? `<img src="${esc(w.before)}" alt="Panel before the press">` : '<div class="note">no eye</div>'}</figure>
+        <figure><figcaption>After · ${esc(w.t1 || '…')}</figcaption>${w.after ? `<img src="${esc(w.after)}" alt="Panel after the press">` : '<div class="note">waiting</div>'}</figure>
+      </div>
+      ${w.after && !w.verdict ? `<p class="note">Did the panel change as expected?</p><div class="verdict"><button class="btn" data-verdict="Mismatch">Mismatch</button><button class="btn primary" data-verdict="Done">Done</button></div>` : ''}
+      ${w.verdict ? `<span class="pill ${w.verdict === 'Done' ? 'p-good' : 'p-warn'}"><span class="dot"></span>${esc(w.verdict)} · logged</span>` : ''}
+    </section>`;
+  }
+
+  function log() {
+    const items = S.log.length ? S.log.map(e => `<li><time>${esc(e.time)}</time><span class="what">${esc(e.what)}
+      <span class="pill ${e.result === 'Done' || e.result === 'ok' || e.result === 'demo' || e.result === 'Online' ? 'p-good' : e.result === 'Mismatch' || e.result === 'Offline' || e.result === 'Restarted' ? 'p-warn' : 'p-idle'}" style="align-self:flex-start"><span class="dot"></span>${esc(e.result)}</span></span>
+      ${e.photo ? `<img src="${esc(e.photo)}" alt="Photo after: ${esc(e.what)}">` : ''}</li>`).join('')
+      : '<li><span class="what">Nothing yet. Run a test press from an annex.</span></li>';
+    return `<header class="top"><p class="eyebrow">This phone</p><h1>Log</h1></header>
+      <ol class="log">${items}</ol>
+      ${S.log.length ? '<button class="btn small" id="clearLog">Clear log</button>' : ''}
+      <p class="note">The log lives on this device. Offline and back-online times are recorded while the app is open; a restart is found later too, from the annex's uptime, with the reason it reports.</p>`;
+  }
+
+  function setup() {
+    const rows = S.devices.map((d, i) => `<div class="card">
+      <div class="field"><label for="name${i}">Name</label><input type="text" id="name${i}" data-i="${i}" data-k="name" value="${esc(d.name)}"></div>
+      <div class="field"><label for="host${i}">Address</label><input type="text" id="host${i}" data-i="${i}" data-k="host" value="${esc(d.host)}" inputmode="url" autocapitalize="off" spellcheck="false"></div>
+      <label class="check"><input type="checkbox" id="cam${i}" data-i="${i}" data-k="camera" ${d.camera ? 'checked' : ''}> Has an eye (camera)</label>
+      <label class="check"><input type="checkbox" id="conf${i}" data-i="${i}" data-k="confirm" ${d.confirm ? 'checked' : ''}> Ask before pressing</label>
+      <div class="field"><label for="move${i}">Movement</label><select id="move${i}" data-i="${i}" data-k="move">
+        <option value="press" ${mv(d).move === 'press' ? 'selected' : ''}>Press: Rest and Press buttons</option>
+        <option value="turn" ${mv(d).move === 'turn' ? 'selected' : ''}>Turn: step left and right</option></select></div>
+      ${mv(d).move === 'turn'
+        ? `<div class="field"><label for="step${i}">Step per tap (1–50)</label><input type="number" id="step${i}" data-i="${i}" data-k="step" min="1" max="50" value="${mv(d).step}"></div>`
+        : `<div class="fields2"><div class="field"><label for="rest${i}">Rest angle</label><input type="number" id="rest${i}" data-i="${i}" data-k="rest" min="-100" max="100" value="${mv(d).rest}"></div>
+           <div class="field"><label for="pr${i}">Press angle</label><input type="number" id="pr${i}" data-i="${i}" data-k="press" min="-100" max="100" value="${mv(d).press}"></div></div>`}
+      ${viaMac ? `<button class="btn small" data-forget="${i}">Remove from the list</button>` : ''}
+    </div>`).join('');
+    if (viaMac) return `<header class="top"><p class="eyebrow">Your Wi-Fi</p><h1>Setup</h1></header>
+      <section class="card"><p class="note" style="margin:0">Annexes are found automatically when the app opens. Rename them here so you know which machine each one sits on.</p>
+      <div class="btns"><button class="btn small" id="search" ${S.searching ? 'disabled' : ''}>${S.searching ? 'Searching…' : 'Search again'}</button><span></span></div></section>
+      <h2>Annexes</h2>${rows || '<p class="note">None found yet.</p>'}
+      <section class="card"><div class="field"><label for="addHost">Add one by address</label><input type="text" id="addHost" placeholder="192.168.0.219" inputmode="url" autocapitalize="off" spellcheck="false"></div>
+      <button class="btn small" id="add">Add</button></section>`;
+    const cloudCard = `<section class="card"><h2 style="margin:0">Online access</h2>
+      ${cloud ? `<p class="note" style="margin:0">Connected to <b>${esc(cloudCfg.host)}</b> as <b>${esc(cloudCfg.user)}</b>. Annexes that are online appear by themselves.</p>
+        <div class="btns"><button class="btn small" id="cloudOut">Sign out</button><span></span></div>`
+      : `<p class="note" style="margin:0">Sign in to the KineRex cloud to control your annexes from anywhere. The login stays on this device.</p>
+        <div class="field"><label for="cHost">Broker address</label><input type="text" id="cHost" value="ua92c62b.ala.eu-central-1.emqxsl.com" placeholder="xxxx.ala.eu-central-1.emqxsl.com" inputmode="url" autocapitalize="off" spellcheck="false"></div>
+        <div class="field"><label for="cUser">User</label><input type="text" id="cUser" autocapitalize="off" spellcheck="false" autocomplete="username"></div>
+        <div class="field"><label for="cPass">Password</label><input type="password" id="cPass" autocomplete="current-password"></div>
+        <button class="btn small" id="cloudIn">Sign in</button>`}</section>`;
+    if (cloud) return `<header class="top"><p class="eyebrow">Online</p><h1>Setup</h1></header>${cloudCard}
+      <h2>Annexes</h2>${rows.replace(/data-k="host"/g, 'data-k="host" readonly') || '<p class="note">None online yet. Switch an annex on; it appears here when it connects.</p>'}`;
+    return `<header class="top"><p class="eyebrow">Local first</p><h1>Setup</h1></header>${cloudCard}
+      <section class="card"><label class="check"><input type="checkbox" id="demo" ${S.demo ? 'checked' : ''} ${onHttps ? 'disabled' : ''}> Demo mode (no hardware)</label>
+      <p class="note">${onHttps ? 'Sign in above to control your real annexes from anywhere. Demo mode only shows how the app works.' : 'Turn off to talk to the annexes on your Wi-Fi.'}</p></section>
+      <h2>Annexes</h2>${rows}
+      <p class="note">On Android phones <code>.local</code> names often don't resolve. Use the annex's IP address instead, shown in the ESPHome dashboard, for example <code>192.168.1.42</code>.</p>
+      <button class="btn small" id="reset">Reset to the two test plate annexes</button>`;
+  }
+
+  // ---------- confirm sheet (built into the page) ----------
+  // ---------- teach-in ----------
+  // With angle sensors on the joints the arm is moved by hand and the angles are read live.
+  // Until then the same screen positions the servos with arrows and sliders.
+  function teachSheet(board) {
+    const o = document.getElementById('overlay');
+    const servos = [board].concat(S.devices.filter(x => x.host === board.host && x.servo > 1).sort((a, b) => a.servo - b.servo));
+    // Always the live list: a shared update from another device may replace it while this sheet is open.
+    const L = () => (S.positions[board.host] = S.positions[board.host] || []);
+    let timer = {};
+    // ---- finger model: side view (J2 base, J3 elbow) and top view (J1 turret); Servo 1-4 = J1-J4 ----
+    const model = servos.length >= 3;
+    const JN = ['J1 turret', 'J2 base', 'J3 elbow', 'J4 roll', 'Servo 5', 'Servo 6'];
+    const L1 = 75, L2 = 45, PX = 92, DEG = 0.9;            // mm; 1 slider step = 0.9 degrees
+    const ang = x => S.angle[x.id] ?? 0;
+    const clamp = v => Math.max(-100, Math.min(100, Math.round(v)));
+    const r2d = r => r * 180 / Math.PI, d2r = g => g * Math.PI / 180;
+    const fk = () => {                                     // forward: slider values -> points (y up)
+      const t2 = d2r(90 - DEG * ang(servos[1])), phi = d2r(DEG * ang(servos[2]));
+      const e = [L1 * Math.cos(t2), L1 * Math.sin(t2)], a2 = t2 - phi;
+      return { e, t: [e[0] + L2 * Math.cos(a2), e[1] + L2 * Math.sin(a2)] };
+    };
+    const ik = (x, y) => {                                 // inverse: fingertip -> J2, J3 values
+      const d = Math.max(Math.abs(L1 - L2) + 1, Math.min(L1 + L2 - 0.5, Math.hypot(x, y)));
+      const phi = Math.acos(Math.max(-1, Math.min(1, (d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2))));
+      const t2 = Math.atan2(y, x) + Math.atan2(L2 * Math.sin(phi), L1 + L2 * Math.cos(phi));
+      return [clamp((90 - r2d(t2)) / DEG), clamp(r2d(phi) / DEG)];
+    };
+    const pend = {};
+    const sendSoon = x => { if (pend[x.id]) return; pend[x.id] = setTimeout(() => { delete pend[x.id]; setAngle(x, ang(x)); }, 200); };
+    const flash = {};
+    const setJ = (k, v) => { const x = servos[k]; if (!x) return; v = clamp(v); if (v === ang(x)) return; S.angle[x.id] = v; sendSoon(x);
+      const row = o.querySelector(`.tjoint[data-j="${CSS.escape(x.id)}"]`);
+      if (row) { row.querySelector('input').value = v; row.querySelector('.val').textContent = v; row.classList.add('hit'); clearTimeout(flash[k]); flash[k] = setTimeout(() => row.classList.remove('hit'), 500); } };
+    const P = (x, y) => `${x.toFixed(1)},${(-y).toFixed(1)}`;
+    function modelHtml() {
+      return `<div class="fmodel">
+        <figure><svg id="side" viewBox="-40 -128 150 160" role="img" aria-label="Side view of the finger. Drag the fingertip.">
+          <circle cx="0" cy="0" r="${L1 + L2}" fill="none" stroke="var(--line)" stroke-dasharray="3 4"/>
+          <rect x="${PX}" y="-90" width="16" height="135" fill="#E9D56A" opacity=".55"/>
+          ${[-30, 0, 30, 60].map(h => `<rect x="${PX - 3}" y="${-h - 5}" width="6" height="10" rx="2" fill="var(--muted)"/>`).join('')}
+          <rect x="-20" y="0" width="40" height="28" rx="5" fill="var(--panel)"/>
+          <text x="0" y="18" text-anchor="middle" font-size="8" fill="var(--panel-ink)" font-weight="700">turret</text>
+          <line id="l1" stroke="var(--accent)" stroke-width="9" stroke-linecap="round"/>
+          <line id="l2" stroke="var(--accent)" stroke-width="7" stroke-linecap="round"/>
+          <circle cx="0" cy="0" r="6" fill="var(--surface)" stroke="var(--fg)" stroke-width="2"/>
+          <circle id="je" r="5" fill="var(--surface)" stroke="var(--fg)" stroke-width="2"/>
+          <text x="-9" y="-9" text-anchor="end" font-size="8" fill="var(--muted)" font-weight="700">J2</text>
+          <text id="te" font-size="8" fill="var(--muted)" font-weight="700">J3</text>
+          <circle id="tip" r="7" fill="#E07A5F" stroke="var(--fg)" stroke-width="1.5"/>
+          <circle id="tiphit" r="18" fill="transparent" style="cursor:grab"/>
+        </svg><figcaption>Side view · drag the tip</figcaption></figure>
+        <figure><svg id="top" viewBox="-60 -60 120 120" role="img" aria-label="Top view of the turret. Drag the finger end left or right.">
+          <rect x="-60" y="-60" width="120" height="10" fill="#E9D56A" opacity=".55"/>
+          <circle r="22" fill="var(--panel)"/>
+          <line id="tl" stroke="var(--accent)" stroke-width="9" stroke-linecap="round"/>
+          <circle id="th1" r="7" fill="#E07A5F" stroke="var(--fg)" stroke-width="1.5"/>
+          <circle id="thhit" r="18" fill="transparent" style="cursor:grab"/>
+          <text x="0" y="40" text-anchor="middle" font-size="9" fill="var(--muted)" font-weight="700">J1</text>
+        </svg><figcaption>Top view · turret</figcaption>
+        ${servos[3] ? `<div class="roll"><button class="btn" data-roll="-1" aria-label="Roll fingertip left, hold">⟲ hold</button><button class="btn" data-roll="1" aria-label="Roll fingertip right, hold">hold ⟳</button></div><figcaption>J4 roll</figcaption>` : ''}</figure></div>`;
+    }
+    function drawModel() {
+      if (!model) return;
+      const side = o.querySelector('#side'), top = o.querySelector('#top'); if (!side) return;
+      const { e, t } = fk();
+      const set = (el, a) => Object.entries(a).forEach(([k, v]) => el.setAttribute(k, v));
+      set(side.querySelector('#l1'), { x1: 0, y1: 0, x2: e[0], y2: -e[1] });
+      set(side.querySelector('#l2'), { x1: e[0], y1: -e[1], x2: t[0], y2: -t[1] });
+      set(side.querySelector('#je'), { cx: e[0], cy: -e[1] });
+      set(side.querySelector('#te'), { x: e[0] + 8, y: -e[1] - 6 });
+      ['#tip', '#tiphit'].forEach(q => set(side.querySelector(q), { cx: t[0], cy: -t[1] }));
+      const psi = d2r(DEG * ang(servos[0])), R = 46;   // 0 = toward the panel (up in the top view)
+      const ex = R * Math.sin(psi), ey = -R * Math.cos(psi);
+      set(top.querySelector('#tl'), { x1: 0, y1: 0, x2: ex, y2: ey });
+      ['#th1', '#thhit'].forEach(q => set(top.querySelector(q), { cx: ex, cy: ey }));
+    }
+    function wireModel() {
+      if (!model) return;
+      const pt = (svg, ev) => { const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+      const drag = (svg, handle, onMove) => {
+        let on = false;
+        handle.addEventListener('pointerdown', ev => { on = true; handle.setPointerCapture(ev.pointerId); ev.preventDefault(); });
+        handle.addEventListener('pointermove', ev => { if (!on) return; onMove(pt(svg, ev)); drawModel(); });
+        const stop = () => { if (!on) return; on = false; servos.forEach(x => { clearTimeout(pend[x.id]); delete pend[x.id]; }); servos.slice(0, 3).forEach(x => setAngle(x, ang(x))); };
+        handle.addEventListener('pointerup', stop); handle.addEventListener('pointercancel', stop);
+      };
+      const side = o.querySelector('#side'), top = o.querySelector('#top');
+      drag(side, side.querySelector('#tiphit'), p => { const [v2, v3] = ik(p.x, -p.y); setJ(1, v2); setJ(2, v3); });
+      drag(top, top.querySelector('#thhit'), p => setJ(0, r2d(Math.atan2(p.x, -p.y)) / DEG));
+      o.querySelectorAll('[data-roll]').forEach(b => {
+        const x = servos[3];
+        const go = v => { S.angle[x.id] = v; setAngle(x, v); const row = o.querySelector(`.tjoint[data-j="${CSS.escape(x.id)}"]`);
+          if (row) { row.querySelector('input').value = v; row.querySelector('.val').textContent = v; row.classList.toggle('hit', v !== 0); } };
+        b.addEventListener('pointerdown', ev => { ev.preventDefault(); b.setPointerCapture(ev.pointerId); go(50 * +b.dataset.roll); });
+        const stop = () => { if (ang(x) !== 0) go(0); };
+        b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('lostpointercapture', stop);
+      });
+      drawModel();
+    }
+    const draw = () => {
+      const n = L().length + 1;
+      o.innerHTML = `<div class="sheet-bg" id="sbg"><div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="th">
+        <div class="row"><h3 id="th">Teach ${esc(board.name)}</h3><span class="pill p-info"><span class="dot"></span>Teach mode</span></div>
+        <p class="note">${model ? 'Drag the fingertip in the side view, and the finger end in the top view to turn the turret. Each servo follows; the rows below show which one moved.' : 'Put the fingertip on the button you want, then save it. With angle sensors on the joints you move the finger by hand; until then, use the arrows and sliders.'}</p>
+        ${model ? modelHtml() : ''}
+        ${servos.map((x, k) => { const a = Math.round(S.angle[x.id] ?? 0); return `<div class="tjoint" data-j="${esc(x.id)}">
+          <span>${model ? JN[k] : servos.length > 1 ? 'Servo ' + (k + 1) : 'Servo'}</span>
+          <button class="btn small" data-jog="-5" aria-label="Minus 5">◀</button>
+          <input type="range" min="-100" max="100" step="1" value="${a}" aria-label="Angle of servo ${k + 1}">
+          <button class="btn small" data-jog="5" aria-label="Plus 5">▶</button>
+          <span class="val">${a}</span></div>`; }).join('')}
+        <div class="field"><label for="tname">Name of position ${n}</label><input type="text" id="tname" placeholder="e.g. Boiler on" maxlength="24"></div>
+        <div class="field"><label for="ttype">What it does</label><select id="ttype">
+          <option value="move">Stay: go there and stay</option>
+          <option value="press">Press: go there, press, come back</option></select></div>
+        <button class="btn primary" id="tsave">Save as position ${n}</button>
+        ${L().length ? `<h3 style="font-size:15px">Saved positions</h3><ul class="tlist">${L().map((p, i) => `<li><span><b>${i + 1}</b> · ${esc(p.name)} <span class="note">(${p.type === 'move' ? 'stay' : 'press'})</span></span><button class="btn small" data-del="${i}">Delete</button></li>`).join('')}</ul>` : ''}
+        <div class="btns"><span></span><button class="btn" id="tdone">Done</button></div></div></div>`;
+      o.querySelectorAll('.tjoint').forEach(row => {
+        const x = servos.find(s2 => s2.id === row.dataset.j); const rg = row.querySelector('input'), val = row.querySelector('.val');
+        const go = (a) => { a = Math.max(-100, Math.min(100, Math.round(a))); S.angle[x.id] = a; rg.value = a; val.textContent = a;
+          clearTimeout(timer[x.id]); timer[x.id] = setTimeout(() => setAngle(x, a), 150); drawModel(); };
+        rg.oninput = () => go(+rg.value);
+        row.querySelectorAll('[data-jog]').forEach(b => b.onclick = () => go((S.angle[x.id] ?? 0) + (+b.dataset.jog)));
+      });
+      wireModel();
+      o.querySelector('#tsave').onclick = () => {
+        const name = o.querySelector('#tname').value.trim() || ('Position ' + n);
+        const angles = {}; servos.filter(x => !isRoll(x)).forEach(x => angles[x.id] = Math.round(S.angle[x.id] ?? 0));
+        const tnow = Date.now();
+        L().push({ id: 'p' + tnow.toString(36) + Math.random().toString(36).slice(2, 6), name, type: o.querySelector('#ttype').value, angles, c: tnow, t: tnow });
+        save(); toast('Saved as position ' + n); draw();
+      };
+      o.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const gone = L().splice(+b.dataset.del, 1)[0];
+        if (gone) { const tb = S.tombs[board.host] = S.tombs[board.host] || {}; tb[pid(gone)] = Date.now(); store.set('tombs', S.tombs); }
+        save(); draw(); });
+      const close = () => { o.innerHTML = ''; render(); };
+      o.querySelector('#tdone').onclick = close;
+      o.querySelector('#sbg').onclick = e => { if (e.target.id === 'sbg') close(); };
+      if (!model) o.querySelector('#tname').focus();
+    };
+    draw();
+  }
+  // On a finger annex (4 servos) servo 4 is the fingertip roll: it turns endlessly, so positions leave it alone.
+  const isRoll = x => x.servo === 4 && S.devices.some(d => d.host === x.host && d.servo === 3);
+  // run a taught position: every servo of the board goes to its stored angle together
+  async function runPosition(host, i, shoot) {
+    const p = (S.positions[host] || [])[i]; if (!p) return;
+    const servos = S.devices.filter(x => x.host === host && p.angles[x.id] !== undefined && !isRoll(x));
+    const before = {}; servos.forEach(x => before[x.id] = S.angle[x.id] ?? mv(x).rest);
+    busy['pos' + host] = i; render();
+    // One joint after another, not all at once: several servos starting together draw a current spike that can
+    // pull a cold or half-empty battery down far enough to reset the board. Joints already in place are skipped.
+    const goAll = async (pose) => { let r = 'ok', moved = false;
+      for (const x of servos) {
+        if (moved) await sleep(700);
+        const same = (S.angle[x.id] ?? null) === pose[x.id];
+        S.angle[x.id] = pose[x.id]; render();
+        if (same && moved) continue;
+        r = await setAngle(x, pose[x.id]); moved = true;
+        if (r !== 'ok' && r !== 'demo' && r !== 'sent') break;
+      }
+      return r; };
+    let r = await goAll(p.angles);
+    if (p.type !== 'move' && (r === 'ok' || r === 'demo' || r === 'sent')) { await sleep(900); r = await goAll(before); }
+    delete busy['pos' + host];
+    addLog({ what: (servos[0] ? servos[0].name : host) + ': ' + (i + 1) + ' ' + p.name, result: r });
+    render();
+    if (shoot) { await sleep(300); shoot(servos[0]); }
+  }
+
+  function confirmSheet(d, onYes) {
+    const o = document.getElementById('overlay');
+    o.innerHTML = `<div class="sheet-bg" id="sbg"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh">
+      <div class="row"><h3 id="sh">Press on ${esc(d.name)}?</h3><span class="pill p-warn">Confirm first</span></div>
+      <p class="note">The finger will press once. The eye takes a photo before and after so you can check the result.</p>
+      <div class="btns"><button class="btn" id="no">Cancel</button><button class="btn primary" id="yes">Press</button></div></div></div>`;
+    const close = () => o.innerHTML = '';
+    o.querySelector('#no').onclick = close;
+    o.querySelector('#sbg').onclick = e => { if (e.target.id === 'sbg') close(); };
+    o.querySelector('#yes').onclick = () => { close(); onYes(); };
+    o.querySelector('#yes').focus();
+  }
+
+  // ---------- flows ----------
+  async function takePhoto(d) {
+    const p = await snapshot(d);
+    if (p) { lastPhoto[d.id] = p; lastPhoto[d.id + '_t'] = now(); await findButtons(d); }
+    render();
+  }
+  async function proof(d) {
+    S.witness = { device: d.id, action: 'Test press', t0: now(), before: await snapshot(d) };
+    render();
+    const r = await testPress(d);
+    await sleep(S.demo ? 600 : 1500);
+    S.witness.after = await snapshot(d); S.witness.t1 = now(); S.witness.sent = r;
+    if (S.witness.after) { lastPhoto[d.id] = S.witness.after; lastPhoto[d.id + '_t'] = S.witness.t1; }
+    if (!S.witness.after) { S.witness.verdict = r === 'ok' || r === 'sent' || r === 'demo' ? 'Done' : 'Mismatch'; addLog({ what: d.name + ': test press', result: r }); }
+    render();
+  }
+
+  // ---------- render + wiring ----------
+  function route() { const h = (location.hash || '#panel').slice(1); return ['panel', 'home', 'annex', 'log', 'setup'].includes(h) && !(USER && h === 'log') ? h : 'panel'; }
+  function render() {
+    const r = route(); const v = document.getElementById('view');
+    v.innerHTML = { panel, home, annex, log, setup }[r]();
+    document.querySelector('.app').classList.toggle('wide', r === 'panel');
+    v.classList.toggle('fit', r === 'panel' && v.querySelectorAll('.grid2 > .card').length <= 6);
+    document.querySelectorAll('.tab').forEach(t => { if (t.dataset.tab === (r === 'annex' || r === 'home' ? 'panel' : r)) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+    wire(r);
+  }
+  function wire(r) {
+    const v = document.getElementById('view');
+    v.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { S.current = b.dataset.open; save(); location.hash = 'annex'; });
+    v.querySelectorAll('[data-light]').forEach(sel => sel.onchange = () => {
+        const h = sel.dataset.light; LIGHT[h] = sel.value;
+        if (mq && mq.connected) { mq.publish(`${ROOT}/${h}/select/eye_light_mode/command`, sel.value, { qos: 0 }); toast('Light: ' + sel.options[sel.selectedIndex].text); }
+        else toast('Not connected to the cloud');
+      });
+    if (r === 'annex') {
+      const d = dev(S.current);
+      const a = v.querySelector('#angle'), out = v.querySelector('#angleOut');
+      let tmr; a.oninput = () => { out.textContent = a.value; clearTimeout(tmr); tmr = setTimeout(async () => { const res = await setAngle(d, +a.value); if (S.demo && d.camera) takePhoto(d); if (res === 'offline') toast('Annex not reachable'); }, 180); };
+      v.querySelector('#press').onclick = async () => { const res = await testPress(d); addLog({ what: d.name + ': test press', result: res }); toast(res === 'offline' ? 'Annex not reachable' : 'Pressed'); if (S.demo && d.camera) takePhoto(d); };
+      v.querySelector('#proof').onclick = () => d.confirm ? confirmSheet(d, () => proof(d)) : proof(d);
+      const s = v.querySelector('#snap'); if (s) s.onclick = () => takePhoto(d);
+      const bt = v.querySelector('#bteach'); if (bt) bt.onclick = () => { UI.teach = UI.teach === d.id ? null : d.id; UI.pending = null; render(); };
+      const im = v.querySelector('#eyeimg');
+      if (im && UI.teach === d.id && !UI.pending) im.onclick = ev => { const p = tapToWork(im, ev, WW); UI.pending = { dev: d.id, x: Math.round(p.x), y: Math.round(p.y) }; render(); const n = document.getElementById('bname'); if (n) n.focus(); };
+      const bc = v.querySelector('#bcancel'); if (bc) bc.onclick = () => { UI.pending = null; UI.teach = null; render(); };
+      const bsv = v.querySelector('#bsave'); if (bsv) bsv.onclick = async () => {
+        const name = (v.querySelector('#bname').value || '').trim() || 'Button ' + ((BTN[d.host] || []).length + 1);
+        try {
+          const G = await greyOf(lastPhoto[d.id]); const c = cropTpl(G, UI.pending.x, UI.pending.y);
+          (BTN[d.host] = BTN[d.host] || []).push({ name, cx: UI.pending.x, cy: UI.pending.y, tw: TS, th: TS, tpl: c.tpl, ox: c.ox, oy: c.oy, W: G.W, H: G.H, angle: S.angle[d.id] ?? null, at: now() });
+          store.set('buttons', BTN); UI.pending = null; UI.teach = null; await findButtons(d); render(); toast('Saved: ' + name);
+        } catch (e) { toast('This photo cannot be read here (other address)'); }
+      };
+      const bf = v.querySelector('#bfind'); if (bf) bf.onclick = async () => { UI.busy = true; render(); await findButtons(d); UI.busy = false; render(); };
+      v.querySelectorAll('[data-bdel]').forEach(b => b.onclick = () => { const i = +b.dataset.bdel; const nm = BTN[d.host][i].name; BTN[d.host].splice(i, 1); (FOUND[d.host] || []).splice(i, 1); store.set('buttons', BTN); render(); toast('Deleted: ' + nm); });
+      v.querySelector('#recheck').onclick = async () => { S.status[d.id] = null; render(); await ping(d); render(); };
+      const bs = v.querySelector('#bstart'); if (bs) bs.onclick = () => { BSTART[d.id] = Date.now(); store.set('battstart', BSTART); const st = S.status[d.id]; if (st && st.bat != null) { BLOG[d.id] = BLOG[d.id] || []; BLOG[d.id].push([Date.now(), st.bat]); store.set('battlog', BLOG); } render(); toast('New count started'); };
+      v.querySelectorAll('[data-verdict]').forEach(b => b.onclick = () => {
+        S.witness.verdict = b.dataset.verdict;
+        addLog({ what: d.name + ': test press', result: b.dataset.verdict, photo: S.witness.after && S.witness.after.startsWith('data:') ? S.witness.after : S.witness.after });
+        render(); toast('Logged');
+      });
+    }
+    if (r === 'log') { const c = v.querySelector('#clearLog'); if (c) c.onclick = () => { S.log = []; save(); render(); toast('Log cleared'); }; }
+    const sb = v.querySelector('#search'); if (sb) sb.onclick = discover;
+    if (r === 'panel') {
+      const res = x => { if (x === 'offline') toast('Annex not reachable'); else if (x !== 'ok' && x !== 'demo' && x !== 'sent') toast('Annex answered: ' + x); };
+      const goTo = async (d, a) => { S.angle[d.id] = a; render(); const x = await setAngle(d, a); res(x); return x; };
+      const doPress = async d => {
+        busy[d.id] = true; render();
+        let x = await goTo(d, d.press);
+        if (x === 'ok' || x === 'demo' || x === 'sent') { await sleep(900); x = await goTo(d, d.rest); }
+        busy[d.id] = false; addLog({ what: d.name + ': press', result: x }); render(); await sleep(400); shoot(d);
+      };
+      // Sync: an action on a ticked servo runs on every ticked servo at once, each with its own angles.
+      const grp = d => d.sync ? S.devices.filter(x => x.sync).map(mv) : [d];
+      const both = (ds, f) => Promise.all(ds.map(f));
+      v.querySelectorAll('[data-press]').forEach(b => b.onclick = () => {
+        const ds = grp(mv(dev(b.dataset.press))); const go = () => both(ds, doPress);
+        const ask = ds.find(x => x.confirm); ask ? confirmSheet(ask, go) : go();
+      });
+      v.querySelectorAll('[data-rest]').forEach(b => b.onclick = () => both(grp(mv(dev(b.dataset.rest))), d => goTo(d, d.rest)));
+      v.querySelectorAll('[data-step]').forEach(b => b.onclick = () => both(grp(mv(dev(b.dataset.id))), d => {
+        const cur = S.angle[d.id] ?? 0; return goTo(d, Math.max(-100, Math.min(100, cur + (+b.dataset.step) * d.step)));
+      }));
+      v.querySelectorAll('[data-sync]').forEach(cb => cb.onchange = () => {
+        const d = S.devices.find(x => x.id === cb.dataset.sync); if (!d) return; d.sync = cb.checked; save(); render();
+      });
+      // Photo from the board's eye; taken on request and after each press or full turn.
+      const shoot = async d => {
+        if (!d.camera) return;
+        const url = await snapshot(d);
+        if (url) { lastPhoto[d.host] = url; lastPhoto[d.host + '_t'] = now(); render(); } else toast('No photo from the eye');
+      };
+      v.querySelectorAll('[data-snap]').forEach(b => b.onclick = () => shoot(dev(b.dataset.snap)));
+      v.querySelectorAll('[data-teach]').forEach(b => b.onclick = () => teachSheet(mv(dev(b.dataset.teach))));
+      v.querySelectorAll('[data-run]').forEach(b => b.onclick = () => {
+        const host = b.dataset.run, i = +b.dataset.i, p = S.positions[host][i];
+        const d = mv(S.devices.find(x => x.host === host && !(x.servo > 1)));
+        const go = () => runPosition(host, i, shoot);
+        p.type !== 'move' && d.confirm ? confirmSheet(d, go) : go();
+      });
+      v.querySelectorAll('[data-adv] > summary').forEach(sm => sm.onclick = () => { const dt = sm.parentElement; S.adv[dt.dataset.adv] = !dt.open; });   // user toggles only
+      v.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+        const d = S.devices.find(x => x.id === b.dataset.id); if (!d || d.move === b.dataset.mode) return;
+        d.move = b.dataset.mode; delete S.angle[d.id]; save(); render();
+      });
+      const sweep = async d => {
+        busy[d.id] = true; render();
+        let x = await goTo(d, -100);
+        if (x === 'ok' || x === 'demo' || x === 'sent') { await sleep(1200); x = await goTo(d, 100); await sleep(1500); x = await goTo(d, 0); }
+        busy[d.id] = false; addLog({ what: d.name + ': full turn', result: x }); render(); shoot(d);
+      };
+      v.querySelectorAll('[data-sweep]').forEach(b => b.onclick = () => both(grp(mv(dev(b.dataset.sweep))), sweep));
+      v.querySelectorAll('[data-center]').forEach(b => b.onclick = () => both(grp(mv(dev(b.dataset.center))), d => goTo(d, 0)));
+      v.querySelectorAll('[data-turn]').forEach(rg => {
+        let t; rg.oninput = () => { const d = mv(dev(rg.dataset.turn)); S.angle[d.id] = +rg.value; rg.closest('.ctl').querySelector('.readout').textContent = rg.value;
+          clearTimeout(t); t = setTimeout(() => both(grp(d), async x => { S.angle[x.id] = +rg.value; res(await setAngle(x, +rg.value)); }), 180); };
+      });
+    }
+    if (r === 'setup' && !viaMac) {
+      const si = v.querySelector('#cloudIn');
+      if (si) si.onclick = () => {
+        const host = v.querySelector('#cHost').value.trim().replace(/^(wss?|https?|mqtts?):\/\//, '').replace(/[:\/].*$/, '');
+        const user = v.querySelector('#cUser').value.trim(), pass = v.querySelector('#cPass').value;
+        if (!host || !user || !pass) return toast('Fill in all three');
+        store.set('cloud', { host, user, pass }); location.hash = '#panel'; location.reload();
+      };
+      const so = v.querySelector('#cloudOut');
+      if (so) so.onclick = () => { store.set('cloud', null); location.reload(); };
+    }
+    if (r === 'setup' && (viaMac || cloud)) {
+      v.querySelectorAll('[data-k]').forEach(inp => inp.onchange = () => {
+        const d = S.devices[+inp.dataset.i]; const k = inp.dataset.k;
+        if (inp.type === 'checkbox') d[k] = inp.checked;
+        else if (inp.type === 'number') { const lim = k === 'step' ? [1, 50] : [-100, 100]; d[k] = Math.max(lim[0], Math.min(lim[1], Math.round(+inp.value || 0))); inp.value = d[k]; }
+        else if (k === 'move') { d[k] = inp.value; delete S.angle[d.id]; }
+        else d[k] = inp.value.trim().replace(/^https?:\/\//, '').replace(/\/$/, '');
+        if (k === 'host') S.status[d.id] = null;
+        save(); toast('Saved'); if (k === 'move') render();
+      });
+      v.querySelectorAll('[data-forget]').forEach(b => b.onclick = () => { S.devices.splice(+b.dataset.forget, 1); save(); render(); toast('Removed'); });
+      const addB = v.querySelector('#add'); if (addB) addB.onclick = () => {
+        const h = v.querySelector('#addHost').value.trim().replace(/^https?:\/\//, '').replace(/\/$/, '');
+        if (!h) return;
+        if (!S.devices.some(d => d.host === h)) S.devices.push({ id: h, name: 'Annex ' + h, host: h, camera: false, finger: true, confirm: false, manual: true });
+        save(); refreshAll(); toast('Added');
+      };
+      return;
+    }
+    if (r === 'setup') {
+      const dm = v.querySelector('#demo'); dm.onchange = () => { S.demo = dm.checked; S.status = {}; save(); refreshAll(); toast(S.demo ? 'Demo mode on' : 'Talking to your annexes'); };
+      v.querySelectorAll('input[data-k]').forEach(inp => inp.onchange = () => {
+        const d = S.devices[+inp.dataset.i]; const k = inp.dataset.k;
+        d[k] = inp.type === 'checkbox' ? inp.checked : inp.value.trim().replace(/^https?:\/\//, '').replace(/\/$/, '');
+        S.status[d.id] = null; save(); toast('Saved');
+      });
+      v.querySelector('#reset').onclick = () => { S.devices = JSON.parse(JSON.stringify(defaults)); save(); render(); toast('Reset'); };
+    }
+  }
+  // Ask the Mac to look for ESPHome annexes on the Wi-Fi and merge them in.
+  async function discover() {
+    if (!viaMac) return;
+    S.searching = true; render();
+    try {
+      const found = await (await fetch('/annexes')).json();
+      // Remember names and angles per address, so an unplugged board comes back with its settings.
+      const known = store.get('known', {}); S.devices.forEach(d => known[d.id] = d); store.set('known', known);
+      // Boards missing from one search stay in the list (shown offline): a weak Wi-Fi moment must not hide them.
+      // Remove a board for good under Setup.
+      for (const f of found) {
+        // The board's own entry (servo 1) carries the card; servos 2+ hang under it.
+        const isMain = d => d.host === f.host && !(d.servo > 1);
+        if (!S.devices.some(isMain) && known[f.host] && !(known[f.host].servo > 1)) S.devices.push(known[f.host]);
+        const old = S.devices.find(isMain);
+        if (old) { old.camera = f.camera; old.finger = f.finger; }
+        else S.devices.push({ id: f.host, name: f.name, host: f.host, camera: f.camera, finger: f.finger, confirm: false });
+        // Extra servos on the same board get their own card. If the Mac server did not count them, ask the board.
+        if (f.servos === undefined && f.finger) {
+          f.servos = 1;
+          for (let n = 2; n <= 6; n++) {
+            let ok = false;
+            for (const k of [`servo_${n}_angle`, encodeURIComponent(`Servo ${n} angle`)]) {
+              try { const r = await fetch(`/dev/${f.host}/number/${k}`); if (r.ok) { ok = true; break; } } catch (e) {}
+            }
+            if (!ok) break; f.servos = n;
+          }
+        }
+        // A servo that is no longer on the board loses its card.
+        S.devices = S.devices.filter(d => !(d.host === f.host && d.servo > (f.servos || 1)));
+        for (let n = 2; n <= (f.servos || 1); n++) {
+          const id = `${f.host}#${n}`;
+          if (!S.devices.some(d => d.id === id)) S.devices.push(known[id] || { id, name: `${f.name} · servo ${n}`, host: f.host, servo: n, camera: f.camera, finger: true, confirm: false });
+        }
+      }
+      repairBoards();
+      if (!S.devices.some(d => d.id === S.current) && S.devices[0]) S.current = S.devices[0].id;
+      save();
+      if (!found.length) toast('No annexes found on this Wi-Fi');
+    } catch (e) { toast('Search failed'); }
+    S.searching = false;
+    await refreshAll();
+  }
+  // A board whose servo-1 entry was removed in Setup would leave servos 2+ without a card: give it one back.
+  function repairBoards() {
+    const hosts = [...new Set(S.devices.filter(d => d.servo > 1).map(d => d.host))];
+    for (const h of hosts) {
+      if (S.devices.some(d => d.host === h && !(d.servo > 1))) continue;
+      const x = S.devices.find(d => d.host === h);
+      const name = (x.name || h).replace(/ · servo \d+$/, '');
+      S.devices.push({ id: h, name, host: h, camera: x.camera, finger: true, confirm: false });
+    }
+  }
+  async function refreshAll() { render(); await Promise.all(S.devices.map(ping)); render(); }
+  window.addEventListener('hashchange', render);
+  if (S.demo) S.devices.forEach(d => { if (d.camera) { lastPhoto[d.id] = demoPhoto(d.id); lastPhoto[d.id + '_t'] = now(); } });
+  if (!S.log.length && S.demo) S.log = [{ time: '07:12', what: 'Test plate · eye: test press', result: 'Done (example)', photo: lastPhoto.eye }];
+  repairBoards();
+  // No confirm window by default any more: switch it off once for the boards already in the list.
+  // Positions stay where they go: switch the ones taught so far to 'stay' once.
+  if (!store.get('stayAll', false)) { Object.values(S.positions).forEach(l => l.forEach(p => p.type = 'move')); store.set('stayAll', true); save(); }
+  if (!store.get('noConfirm', false)) { S.devices.forEach(d => d.confirm = false); store.set('noConfirm', true); save(); }
+  // Every minute: check the boards again (online state, battery), without disturbing an open sheet.
+  setInterval(async () => { if (S.demo || S.searching || cloud) return; await Promise.all(S.devices.filter(d => !(d.servo > 1)).map(ping)); if (!document.getElementById('overlay').innerHTML) render(); }, 60000);
+  if (viaMac) { pullState().then(() => refreshAll()).then(discover); }
+  else if (cloud) { render(); connectCloud(); }
+  else refreshAll();
+})();
+</script>

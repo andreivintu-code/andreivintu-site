@@ -169,6 +169,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
   .main.fit .grid2 { flex: 1; min-height: 0; grid-auto-rows: minmax(0, 1fr); }
   .main.fit .grid2 .card { min-height: 0; overflow: hidden; }
   .main.fit .grid2 .card.info { overflow-y: auto; }
+  .user .main.fit .grid2 { grid-template-columns: repeat(auto-fit, minmax(300px, 440px)); justify-content: center; }
   .main.fit .grid2 .photo { flex: 1 1 0; height: auto; min-height: 60px; }
   .grid2 .btn { min-height: 36px; font-size: 13px; }
   .grid2 .btn.big { min-height: 42px; font-size: 15px; }
@@ -245,6 +246,11 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
 
 <script src="https://cdn.jsdelivr.net/npm/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script>
+  // View: the admin page (this file at /kinerex/) shows everything; the user page (/kinerex/user/, same code
+  // with <meta name="kinerex-view" content="user">) hides the Log tab, the live log, the functions panel,
+  // the battery log and the diagnostics, as a customer would see the app.
+  const USER = (document.querySelector('meta[name="kinerex-view"]') || {}).content === 'user';
+  if (USER) { const t = document.querySelector('.tab[data-tab="log"]'); if (t) t.remove(); document.documentElement.classList.add('user'); }
 (() => {
   // ---------- state ----------
   const store = {
@@ -845,7 +851,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         <span class="m-sub">${esc(d.host)}${st && st.wifi != null ? ' · Wi-Fi ' + Math.round(st.wifi) + ' dBm' : ''}</span>
         ${pill(st)}</span></button>`;
     }).join('');
-    return `<header class="top"><div class="row"><p class="eyebrow">KineRex · ${S.devices.length} annexes</p>${modePill()}</div><h1>Machines</h1></header>
+    return `<header class="top"><div class="row"><p class="eyebrow">KineRex${USER ? '' : ' · Admin'} · ${S.devices.length} annexes</p>${modePill()}</div><h1>Machines</h1></header>
       ${banner}
       <section class="machines" aria-label="Annexes">${items}</section>
       <p class="note">Tap an annex to see its photo, move its finger and run a press with before-and-after proof.</p>
@@ -897,9 +903,9 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         ${extras.length >= 2 ? `<button class="btn pos" data-teach="${esc(d.id)}">Move finger</button>` : ''}<button class="btn teach" data-teach="${esc(d.id)}">${list.length ? 'Teach' : 'Teach first position'}</button></div>`;
       const open = S.adv[d.host] ?? !list.length;
       return `<section class="card" aria-label="${esc(d.name)}">${head}${extras.length ? `<div class="ctl-sub"><span>${esc(d.host)}</span></div>` : ''}${eye}${posRow}
-        <details class="adv" data-adv="${esc(d.host)}" ${open ? 'open' : ''}><summary>Advanced: servo controls</summary>${ctls}</details></section>${cloud || S.demo ? liveCard(d) : ''}${d.host === 'finger-annex' ? infoCard(d) : ''}`;
+        <details class="adv" data-adv="${esc(d.host)}" ${open ? 'open' : ''}><summary>Advanced: servo controls</summary>${ctls}</details></section>${!USER && (cloud || S.demo) ? liveCard(d) : ''}${!USER && d.host === 'finger-annex' ? infoCard(d) : ''}`;
     }).join('');
-    return `<header class="top"><div class="row"><p class="eyebrow">KineRex · ${boards.length} annexes</p><span class="panel-head">${viaMac ? `<button class="btn small" id="search" ${S.searching ? 'disabled' : ''}>${S.searching ? 'Searching…' : 'Search again'}</button>` : ''}${modePill()}</span></div><h1>Machines</h1>${S.devices.filter(x => x.sync).length > 1 ? `<p class="note sync-note">Sync on: ${S.devices.filter(x => x.sync).length} servos move together.</p>` : ''}</header>
+    return `<header class="top"><div class="row"><p class="eyebrow">KineRex${USER ? '' : ' · Admin'} · ${boards.length} annexes</p><span class="panel-head">${viaMac ? `<button class="btn small" id="search" ${S.searching ? 'disabled' : ''}>${S.searching ? 'Searching…' : 'Search again'}</button>` : ''}${modePill()}</span></div><h1>Machines</h1>${S.devices.filter(x => x.sync).length > 1 ? `<p class="note sync-note">Sync on: ${S.devices.filter(x => x.sync).length} servos move together.</p>` : ''}</header>
       ${cards ? `<div class="grid2">${cards}</div>` : '<p class="note">No annexes yet. Tap Search again.</p>'}`;
   }
 
@@ -923,10 +929,10 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       </section>
       ${S.witness && S.witness.device === d.id ? witnessCard() : ''}
       <section class="card" aria-label="Status"><h2>Status</h2>
-        <dl class="kv"><dt>Connection</dt><dd>${st ? esc(st.state) : 'checking'}</dd><dt>Wi-Fi signal</dt><dd>${st && st.wifi != null ? Math.round(st.wifi) + ' dBm' : '–'}</dd><dt>Safety class of the press</dt><dd>${d.confirm ? 'confirm first' : 'safe'}</dd>${diagRows(d)}</dl>
+        <dl class="kv"><dt>Connection</dt><dd>${st ? esc(st.state) : 'checking'}</dd><dt>Wi-Fi signal</dt><dd>${st && st.wifi != null ? Math.round(st.wifi) + ' dBm' : '–'}</dd><dt>Safety class of the press</dt><dd>${d.confirm ? 'confirm first' : 'safe'}</dd>${USER ? '' : diagRows(d)}</dl>
         <button class="btn small" id="recheck">Check connection</button>
       </section>
-      ${!(d.servo > 1) && (st && st.bat != null || (BLOG[d.id] || []).length) ? battLogCard(d) : ''}`;
+      ${!USER && !(d.servo > 1) && (st && st.bat != null || (BLOG[d.id] || []).length) ? battLogCard(d) : ''}`;
   }
 
   function witnessCard() {
@@ -1195,7 +1201,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   }
 
   // ---------- render + wiring ----------
-  function route() { const h = (location.hash || '#panel').slice(1); return ['panel', 'home', 'annex', 'log', 'setup'].includes(h) ? h : 'panel'; }
+  function route() { const h = (location.hash || '#panel').slice(1); return ['panel', 'home', 'annex', 'log', 'setup'].includes(h) && !(USER && h === 'log') ? h : 'panel'; }
   function render() {
     const r = route(); const v = document.getElementById('view');
     v.innerHTML = { panel, home, annex, log, setup }[r]();
