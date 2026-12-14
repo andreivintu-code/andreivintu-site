@@ -210,7 +210,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .jrow span { margin-left: 4px; }
 .lp { display: flex; flex-direction: column; gap: 6px; max-width: 280px; width: 100%; margin: 0 auto; }
 .lp .btn { min-height: 44px; font-size: 14px; font-weight: 800; }
-.presses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.presses { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
 .presses .btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; line-height: 1.1; min-height: 52px; padding: 2px 4px; }
 .presses small { display: block; font-size: 11px; font-weight: 600; opacity: .85; }
 .btn.press.p-soft { filter: saturate(.55) brightness(1.15); }
@@ -1016,7 +1016,8 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           ${jb(0, -1, '◀', 'Left in the picture (turret)')}<button class="btn jog step" data-stepcycle="1" aria-label="Step size, now ${S.jogStep}">${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'}</button>${jb(0, 1, '▶', 'Right in the picture (turret)')}
           <span></span>${tipBtn(sv, 'y', -1, '▼', 'Down in the picture')}<span></span>
         </div>
-        ${sv[2] ? `<div class="lp"><button class="btn lift" data-tip="${esc(d.host)}" data-ax="x" data-dir="-1" aria-label="Lift the finger away from the panel">Lift</button>
+        ${sv[2] ? `<div class="lp"><button class="btn lift" data-tip="${esc(d.host)}" data-ax="x" data-dir="-1" aria-label="Lift the finger away from the panel, one step">Lift</button>
+          <button class="btn lower" data-tip="${esc(d.host)}" data-ax="x" data-dir="1" aria-label="Lower the finger toward the panel, one step">Lower</button>
           <div class="presses">${PRESSES.map(p => `<button class="btn primary press p-${p.k}" data-pressfw="${esc(d.host)}" data-mm="${p.mm}" data-hold="${p.hold}" aria-label="${p.label} press, ${p.mm} mm: ${p.hint}" title="${p.mm} mm · ${p.hint}">${p.label}<small>${p.mm} mm</small></button>`).join('')}</div></div>` : ''}
         <div class="jrow">${sv[3] ? `<span>Roll</span><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>` : ''}</div>
         <p class="note cross-note">Arrows move as the picture does. Step: ${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'} (${STEP_MM[S.jogStep]} mm).</p>
