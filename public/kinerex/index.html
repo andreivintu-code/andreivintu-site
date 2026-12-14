@@ -214,8 +214,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .jread { margin: 0; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .jread b { color: var(--fg); }
 .fw-pos h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-.poslist { display: flex; flex-direction: column; gap: 6px; }
-.poslist .btn.pos { justify-content: flex-start; width: 100%; }
+.poslist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.poslist .btn.pos { justify-content: flex-start; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fw-admin { margin-top: 10px; }
 @media (min-width: 900px) {
   .app.wide:has(.fwide) { max-width: 1400px; }
