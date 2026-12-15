@@ -201,7 +201,7 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .fw-fn .lightsel { flex-direction: column; gap: 2px; min-height: 0; font-size: 11px; }
 .fw-fn .lightsel select { min-height: 36px; font-size: 12px; width: 100%; padding: 0 4px; }
 .fw-ctl { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.cross { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 200px; width: 100%; margin: 0 auto; }
+.cross { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-width: 180px; width: 100%; margin: 0 auto; }
 .cross > * { aspect-ratio: 1; }
 .btn.jog { min-height: 0; padding: 0; font-size: 22px; font-weight: 800; display: flex; align-items: center; justify-content: center; touch-action: manipulation; }
 .btn.jog.step { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
@@ -218,7 +218,12 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .cross-note { margin: 0; text-align: center; font-size: 12px; }
 .jread { margin: 0; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .jread b { color: var(--fg); }
-.fw-pos h3 { margin: 0 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.frame { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.frame > h3, .fw-pos h3 { margin: 0; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 800; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.fwide .fw-photo .photo { border: 1px solid var(--line); }
+.fw-fn.frame { padding: 10px; flex-direction: row; flex-wrap: wrap; align-items: center; }
+@media (min-width: 900px) { .fw-fn.frame { flex-direction: column; flex-wrap: nowrap; align-items: stretch; } }
+.lp .presses { margin-top: 2px; }
 .poslist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .poslist .btn.pos { justify-content: flex-start; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fw-admin { margin-top: 10px; }
@@ -1066,7 +1071,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           <div class="cap"><span>${esc(d.name)} · EYE</span><span>${esc(lastPhoto[d.host + '_t'] || '')}</span></div></section>
         ${darkNote(d)}
       </div>
-      <div class="fw-fn" aria-label="Functions">
+      <div class="fw-fn frame" aria-label="Functions">
         <div class="fw-head"><button class="linkname" data-open="${esc(d.id)}" aria-label="Details for ${esc(d.name)}">Details ›</button><span class="panel-head">${batt(st)}${pill(st)}</span></div>
         ${d.camera || S.demo ? `<button class="btn fn" data-snap="${esc(d.id)}"><span aria-hidden="true">◉</span>Photo</button>` : ''}
         ${cloud && d.camera ? lightCtl(d) : ''}
@@ -1075,20 +1080,22 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         ${M ? `<button class="btn fn stop" data-jstop="${esc(d.host)}"><span aria-hidden="true">■</span>Stop</button>` : ''}
       </div>
       <div class="fw-ctl">
+        <div class="frame"><h3>Move</h3>
         <div class="cross" role="group" aria-label="Move the finger">
           <span></span>${tipBtn(sv, 'y', 1, '▲', 'Up in the picture')}<span></span>
           ${jb(0, -1, '◀', 'Left in the picture (turret)')}<button class="btn jog step" data-stepcycle="1" aria-label="Step size, now ${S.jogStep}">${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'}</button>${jb(0, 1, '▶', 'Right in the picture (turret)')}
           <span></span>${tipBtn(sv, 'y', -1, '▼', 'Down in the picture')}<span></span>
         </div>
-        ${sv[2] ? `<div class="lp"><button class="btn lift" data-tip="${esc(d.host)}" data-ax="x" data-dir="-1" aria-label="Lift the finger away from the panel, one step">Lift</button>
-          <button class="btn lower" data-tip="${esc(d.host)}" data-ax="x" data-dir="1" aria-label="Lower the finger toward the panel, one step">Lower</button>
-          <div class="presses">${PRESSES.map(p => `<button class="btn primary press p-${p.k}" data-pressfw="${esc(d.host)}" data-mm="${p.mm}" data-hold="${p.hold}" aria-label="${p.label} press, ${p.mm} mm: ${p.hint}" title="${p.mm} mm · ${p.hint}">${p.label}<small>${p.mm} mm</small></button>`).join('')}</div></div>` : ''}
-        <div class="jrow">${M ? `<span>Roll</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>
-          <span>Reach</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="-1" aria-label="Telescope in, hold">In</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="1" aria-label="Telescope out, hold">Out</button>`
-          : sv[3] ? `<span>Roll</span><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>` : ''}</div>
         <p class="note cross-note">Arrows move as the picture does. Step: ${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'} (${stepTxt}).${M ? ' Roll and Reach run while held.' : ''}</p>
         <p class="jread" data-jread="${esc(d.host)}">${jread}</p>
-        <div class="fw-pos"><h3>Saved positions</h3>
+        </div>
+        ${sv[2] ? `<div class="frame"><h3>Finger</h3><div class="lp"><button class="btn lift" data-tip="${esc(d.host)}" data-ax="x" data-dir="-1" aria-label="Lift the finger away from the panel, one step">Lift</button>
+          <button class="btn lower" data-tip="${esc(d.host)}" data-ax="x" data-dir="1" aria-label="Lower the finger toward the panel, one step">Lower</button>
+          <div class="presses">${PRESSES.map(p => `<button class="btn primary press p-${p.k}" data-pressfw="${esc(d.host)}" data-mm="${p.mm}" data-hold="${p.hold}" aria-label="${p.label} press, ${p.mm} mm: ${p.hint}" title="${p.mm} mm · ${p.hint}">${p.label}<small>${p.mm} mm</small></button>`).join('')}</div></div></div>` : ''}
+        ${M || sv[3] ? `<div class="frame"><h3>${M ? 'Roll and reach' : 'Roll'}</h3><div class="jrow">${M ? `<span>Roll</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>
+          <span>Reach</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="-1" aria-label="Telescope in, hold">In</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="1" aria-label="Telescope out, hold">Out</button>`
+          : sv[3] ? `<span>Roll</span><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>` : ''}</div></div>` : ''}
+        <div class="fw-pos frame"><h3>Saved positions</h3>
           ${pos ? `<div class="poslist">${pos}</div>` : '<p class="note">None yet. Move the finger to a button, then Teach.</p>'}
         </div>
         <details class="adv" data-adv="${esc(d.host)}" ${open && !list.length ? '' : open ? 'open' : ''}><summary>Advanced: ${M ? 'joint setup' : 'servo controls'}</summary>${M ? jointSetup(d) : ctls}</details>
