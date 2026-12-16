@@ -215,6 +215,8 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .presses small { display: block; font-size: 11px; font-weight: 600; opacity: .85; }
 .btn.press.p-soft { filter: saturate(.55) brightness(1.15); }
 .btn.press.p-hard { filter: saturate(1.2) brightness(.85); }
+.presses .btn { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.btn.press.held { outline: 3px solid var(--accent-ink); outline-offset: 2px; transform: translateY(1px); }
 .cross-note { margin: 0; text-align: center; font-size: 12px; }
 .jread { margin: 0; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .jread b { color: var(--fg); }
@@ -418,7 +420,8 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     return added;
   }
   let redrawT;
-  const redrawSoon = () => { clearTimeout(redrawT); redrawT = setTimeout(() => { if (!document.getElementById('overlay').innerHTML) render(); }, 250); };
+  let holdLock = 0;   // a hold button is down: redraws wait, or they would cancel the hold
+  const redrawSoon = () => { clearTimeout(redrawT); redrawT = setTimeout(() => { if (holdLock) return redrawSoon(); if (!document.getElementById('overlay').innerHTML) render(); }, 250); };
   function connectCloud() {
     if (!window.mqtt) { S.net = 'offline'; render(); return; }
     // EMQX Cloud Serverless: WebSocket over TLS on 8084; HiveMQ Cloud: 8884. Path /mqtt on both.
@@ -626,6 +629,8 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     const phi = Math.acos(Math.max(-1, Math.min(1, (d * d - L1 * L1 - L2 * L2) / (2 * L1 * L2))));
     const t2 = Math.atan2(y, x) + Math.atan2(L2 * Math.sin(phi), L1 + L2 * Math.cos(phi));
     return [t2 * 180 / Math.PI, phi * 180 / Math.PI]; };
+  function jreadHtml(h) { const J = JOINT[h];
+    return [0, 1, 2].map(k => `J${k + 1} <b>${J.a[k] == null ? '–' : J.a[k].toFixed(1) + '°'}</b>${J.st[k] && J.st[k] !== 'arrived' ? ` <small class="jst${/stalled|reversed|timeout|no sensor/.test(J.st[k]) ? ' bad' : ''}">${esc(J.st[k])}</small>` : ''}`).join(' · '); }
   function onJoint(h, kind, key, msg) {
     const J = JOINT[h] = JOINT[h] || { a: [null, null, null], st: ['', '', ''], on: true };
     const m = /^j([123])_(angle|state)$/.exec(key);
@@ -639,6 +644,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     let added = false; for (const n of [2, 3, 4]) added = ensureServo(h, n) || added;
     const ids = [h, `${h}#2`, `${h}#3`]; if (J.a[k] != null) S.angle[ids[k]] = J.a[k];
     if (added) save();
+    if (holdLock) document.querySelectorAll(`[data-jread="${CSS.escape(h)}"]`).forEach(el => el.innerHTML = jreadHtml(h));
     return true;
   }
   const testPress = async d => {
@@ -1059,7 +1065,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     const M = motor(d.host), J = JOINT[d.host];
     const a = x => Math.round(S.angle[x.id] ?? 0);
     const stepTxt = M ? `${DEG_STEP[S.jogStep]}° turret, ${STEP_MM[S.jogStep]} mm tip` : `${STEP_MM[S.jogStep]} mm`;
-    const jread = M ? [0, 1, 2].map(k => `J${k + 1} <b>${J.a[k] == null ? '–' : J.a[k].toFixed(1) + '°'}</b>${J.st[k] && J.st[k] !== 'arrived' ? ` <small class="jst${/stalled|reversed|timeout|no sensor/.test(J.st[k]) ? ' bad' : ''}">${esc(J.st[k])}</small>` : ''}`).join(' · ')
+    const jread = M ? jreadHtml(d.host)
       : sv.slice(0, 3).map((x, k) => `J${k + 1} <b>${a(x)}</b>`).join(' · ');
     const jb = (k, dir, sym, label, cls = '') => sv[k] ? `<button class="btn jog ${cls}" data-jog="${esc(sv[k].id)}" data-dir="${dir}" aria-label="${label}">${sym}</button>` : '<span></span>';
     const busyP = busy['pos' + d.host];
@@ -1091,7 +1097,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         </div>
         ${sv[2] ? `<div class="frame"><h3>Finger</h3><div class="lp"><button class="btn lift" data-tip="${esc(d.host)}" data-ax="x" data-dir="-1" aria-label="Lift the finger away from the panel, one step">Lift</button>
           <button class="btn lower" data-tip="${esc(d.host)}" data-ax="x" data-dir="1" aria-label="Lower the finger toward the panel, one step">Lower</button>
-          <div class="presses">${PRESSES.map(p => `<button class="btn primary press p-${p.k}" data-pressfw="${esc(d.host)}" data-mm="${p.mm}" data-hold="${p.hold}" aria-label="${p.label} press, ${p.mm} mm: ${p.hint}" title="${p.mm} mm · ${p.hint}">${p.label}<small>${p.mm} mm</small></button>`).join('')}</div></div></div>` : ''}
+          <div class="presses">${PRESSES.map(p => `<button class="btn primary press p-${p.k}" data-pressfw="${esc(d.host)}" data-mm="${p.mm}" data-hold="${p.hold}" aria-pressed="false" aria-label="${p.label} press, ${p.mm} mm, held as long as you hold: ${p.hint}" title="Hold to press · ${p.mm} mm · ${p.hint}">${p.label}<small>${p.mm} mm</small></button>`).join('')}</div><p class="note cross-note">Hold to press, release to let go.</p></div></div>` : ''}
         ${M || sv[3] ? `<div class="frame"><h3>${M ? 'Roll and reach' : 'Roll'}</h3><div class="jrow">${M ? `<span>Roll</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>
           <span>Reach</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="-1" aria-label="Telescope in, hold">In</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="1" aria-label="Telescope out, hold">Out</button>`
           : sv[3] ? `<span>Roll</span><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>` : ''}</div></div>` : ''}
@@ -1514,16 +1520,39 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         showRead(host); };
       v.querySelectorAll('[data-tip]').forEach(b => b.onclick = () => { const mm = STEP_MM[S.jogStep] * (+b.dataset.dir);
         moveTip(b.dataset.tip, b.dataset.ax === 'x' ? mm : 0, b.dataset.ax === 'y' ? mm : 0); });
-      v.querySelectorAll('[data-pressfw]').forEach(b => b.onclick = async () => { const host = b.dataset.pressfw, sv = fingerOf(host); if (!sv[2]) return;
-        if (motor(host)) { b.disabled = true; const keep = [jAngle(host, 1), jAngle(host, 2)];
-          moveTip(host, +b.dataset.mm, 0); const r = await Promise.all([jWait(host, 1, 4000), jWait(host, 2, 4000)]);
-          await sleep(+b.dataset.hold); jGo(host, 1, keep[0]); jGo(host, 2, keep[1]); await Promise.all([jWait(host, 1, 4000), jWait(host, 2, 4000)]);
-          b.disabled = false; const bad = r.find(x => x !== 'arrived');
-          toast(b.childNodes[0].textContent.trim() + (bad === 'stalled' ? ' press: touched before full depth' : bad ? ' press: ' + bad : ' press done'));
-          addLog({ what: host + ': ' + b.childNodes[0].textContent.trim() + ' press', result: bad && bad !== 'stalled' ? bad : 'ok' }); return; }
-        const keep = [S.angle[sv[1].id] ?? 0, S.angle[sv[2].id] ?? 0]; b.disabled = true;
-        moveTip(host, +b.dataset.mm, 0, true); await new Promise(r => setTimeout(r, +b.dataset.hold));
-        S.angle[sv[1].id] = keep[0]; S.angle[sv[2].id] = keep[1]; await setAngle(sv[1], keep[0]); await setAngle(sv[2], keep[1]); showRead(host); b.disabled = false; toast(b.childNodes[0].textContent.trim() + ' press done'); });
+      // Presses are live: the finger goes to the press depth on touch, stays pressed while the button is held,
+      // and comes back on release. A short tap (under 0.25 s) still makes one full press. Auto-release after 15 s.
+      v.querySelectorAll('[data-pressfw]').forEach(b => {
+        const host = b.dataset.pressfw, label = b.childNodes[0].textContent.trim();
+        let st = null;                                      // { keep, t0, arrived, timer }
+        const down = async ev => {
+          if (ev) { ev.preventDefault(); if (ev.pointerId !== undefined) b.setPointerCapture(ev.pointerId); }
+          const sv = fingerOf(host); if (!sv[2] || st) return;
+          const M = motor(host);
+          st = { M, t0: Date.now(), keep: M ? [jAngle(host, 1), jAngle(host, 2)] : [S.angle[sv[1].id] ?? 0, S.angle[sv[2].id] ?? 0], result: null };
+          b.classList.add('held'); b.setAttribute('aria-pressed', 'true'); holdLock++;
+          st.timer = setTimeout(() => up(), 15000);
+          moveTip(host, +b.dataset.mm, 0, !M);
+          if (M) { const mine = st; Promise.all([jWait(host, 1, 4000), jWait(host, 2, 4000)]).then(r => { mine.result = r.find(x => x !== 'arrived') || 'arrived'; }); }
+        };
+        const up = async () => {
+          if (!st) return; const s0 = st; st = null; clearTimeout(s0.timer); holdLock = Math.max(0, holdLock - 1);
+          b.classList.remove('held'); b.setAttribute('aria-pressed', 'false');
+          const held = Date.now() - s0.t0;
+          if (held < 250) await sleep(s0.M ? 600 : 300);   // tap: let it reach the button first
+          const sv = fingerOf(host);
+          if (s0.M) { jGo(host, 1, s0.keep[0]); jGo(host, 2, s0.keep[1]); redrawSoon(); }
+          else { S.angle[sv[1].id] = s0.keep[0]; S.angle[sv[2].id] = s0.keep[1]; await setAngle(sv[1], s0.keep[0]); await setAngle(sv[2], s0.keep[1]); showRead(host); }
+          const bad = s0.result && s0.result !== 'arrived' ? s0.result : null;
+          toast(label + (bad === 'stalled' ? ' press: touched before full depth' : bad ? ' press: ' + bad : ` press, held ${(Math.max(held, 250) / 1000).toFixed(1)} s`));
+          addLog({ what: host + ': ' + label + ' press ' + (Math.max(held, 250) / 1000).toFixed(1) + ' s', result: bad && bad !== 'stalled' ? bad : 'ok' });
+        };
+        b.addEventListener('pointerdown', down);
+        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(e => b.addEventListener(e, up));
+        b.addEventListener('keydown', ev => { if ((ev.key === ' ' || ev.key === 'Enter') && !ev.repeat) { ev.preventDefault(); down(); } });
+        b.addEventListener('keyup', ev => { if (ev.key === ' ' || ev.key === 'Enter') up(); });
+        b.addEventListener('contextmenu', ev => ev.preventDefault());
+      });
       v.querySelectorAll('[data-stepcycle]').forEach(b => b.onclick = () => { S.jogStep = JOG_STEPS[(JOG_STEPS.indexOf(S.jogStep) + 1) % JOG_STEPS.length]; store.set('jogStep', S.jogStep); render(); });
       // Fingertip roll (endless servo): turns while held, stops on release.
       v.querySelectorAll('[data-roll2]').forEach(b => {
@@ -1536,9 +1565,9 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       // Joint mode: Roll and Reach run while held (the XIAO stops by itself 0.8 s after the last repeat).
       v.querySelectorAll('[data-hrun]').forEach(b => { let rep;
         const send = val => jpub(b.dataset.hrun, `number/${b.dataset.num}/command`, val);
-        const stop = () => { if (rep) { clearInterval(rep); rep = null; send(0); } };
+        const stop = () => { if (rep) { clearInterval(rep); rep = null; holdLock = Math.max(0, holdLock - 1); send(0); } };
         b.addEventListener('pointerdown', ev => { ev.preventDefault(); b.setPointerCapture(ev.pointerId); const val = 50 * +b.dataset.dir;
-          if (send(val)) rep = setInterval(() => send(val), 400); });
+          if (rep) return; if (send(val)) { holdLock++; rep = setInterval(() => send(val), 400); } });
         b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('lostpointercapture', stop);
       });
       v.querySelectorAll('[data-jstop]').forEach(b => b.onclick = () => { jStop(b.dataset.jstop); toast('Stopped'); });
