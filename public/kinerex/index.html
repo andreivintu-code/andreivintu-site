@@ -286,6 +286,11 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   .jread small.jst.bad { color: var(--warn, #b4462b); opacity: 1; font-weight: 600; }
   .jset { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
   .jset input { width: 72px; }
+  .magtab { border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  .magtab caption { text-align: left; font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding-bottom: 4px; }
+  .magtab th, .magtab td { padding: 3px 10px 3px 0; text-align: left; }
+  .magtab td.ok { color: #2e7d4f; font-weight: 700; }
+  .magtab td.bad { color: var(--warn, #b4462b); font-weight: 700; }
 </style>
 
 <div class="app">
@@ -630,13 +635,15 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     const t2 = Math.atan2(y, x) + Math.atan2(L2 * Math.sin(phi), L1 + L2 * Math.cos(phi));
     return [t2 * 180 / Math.PI, phi * 180 / Math.PI]; };
   function jreadHtml(h) { const J = JOINT[h];
-    return [0, 1, 2].map(k => `J${k + 1} <b>${J.a[k] == null ? '–' : J.a[k].toFixed(1) + '°'}</b>${J.st[k] && J.st[k] !== 'arrived' ? ` <small class="jst${/stalled|reversed|timeout|no sensor/.test(J.st[k]) ? ' bad' : ''}">${esc(J.st[k])}</small>` : ''}`).join(' · '); }
+    return [0, 1, 2].map(k => `J${k + 1} <b>${J.a[k] == null ? '–' : J.a[k].toFixed(1) + '°'}</b>${J.st[k] && J.st[k] !== 'arrived' ? ` <small class="jst${/stalled|reversed|timeout|no sensor/.test(J.st[k]) ? ' bad' : ''}">${esc(J.st[k])}</small>` : ''}${J.mag && J.mag[k] && J.mag[k] !== 'OK' ? ` <small class="jst bad">magnet ${esc(J.mag[k].split(':')[0])}</small>` : ''}`).join(' · '); }
   function onJoint(h, kind, key, msg) {
-    const J = JOINT[h] = JOINT[h] || { a: [null, null, null], st: ['', '', ''], on: true };
-    const m = /^j([123])_(angle|state)$/.exec(key);
+    const J = JOINT[h] = JOINT[h] || { a: [null, null, null], st: ['', '', ''], mag: ['', '', ''], gain: [null, null, null], on: true };
+    const m = /^j([123])_(angle|state|magnet|magnet_gain)$/.exec(key);
     if (kind === 'status') { J.on = msg === 'online'; return true; }
     if (!m) return false;
     const k = +m[1] - 1;
+    if (m[2] === 'magnet') { const was = J.mag[k]; J.mag[k] = msg; if (was && msg !== was && msg !== 'OK') toast(`J${k + 1} magnet: ${msg}`); return true; }
+    if (m[2] === 'magnet_gain') { const v = parseFloat(msg); if (isFinite(v)) J.gain[k] = v; return true; }
     if (m[2] === 'angle') { const v = parseFloat(msg); if (!isFinite(v)) return false; J.a[k] = v; }
     else { const was = J.st[k]; J.st[k] = msg;
       if (msg !== was && /stalled|reversed|timeout|no sensor/.test(msg)) { feed(h, `J${k + 1} ${msg}`, 'warn'); toast(`J${k + 1}: ${msg}`); } }
@@ -1058,6 +1065,9 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     const J = JOINT[d.host];
     return `<div class="jset">${[0, 1, 2].map(k => `<label>J${k + 1} <input type="number" step="0.5" inputmode="decimal" data-jset="${esc(d.host)}" data-k="${k}" value="${J && J.a[k] != null ? J.a[k].toFixed(1) : ''}"> °</label>`).join('')}
       <button class="btn small" data-jsetgo="${esc(d.host)}">Go</button></div>
+      <table class="magtab"><caption>Magnets</caption>${[0, 1, 2].map(k => { const mg = J && J.mag ? J.mag[k] : '', gn = J && J.gain ? J.gain[k] : null;
+        return `<tr><th>J${k + 1}</th><td class="${mg === 'OK' ? 'ok' : mg ? 'bad' : ''}">${mg ? esc(mg) : '–'}</td><td>gain ${gn == null ? '–' : Math.round(gn)}</td></tr>`; }).join('')}</table>
+      <p class="note">Aim for OK with a gain of about 30–100. Low gain = magnet very close, high = far. 4 × 1.5 mm magnets: gap 0.5–1.5 mm.</p>
       <p class="note">Zero, direction, limits and power: open http://kinerex-joints.local on the home Wi-Fi.</p>`;
   }
   function fingerWide(d, extras, list, here, admin, ctls, open) {
