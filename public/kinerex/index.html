@@ -218,6 +218,25 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .presses .btn { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .btn.press.held { outline: 3px solid var(--accent-ink); outline-offset: 2px; transform: translateY(1px); }
 .cross-note { margin: 0; text-align: center; font-size: 12px; }
+/* controls laid over the bottom of the photo, see-through */
+.ctl-ov { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; pointer-events: none; }
+.ctl-ov > * { pointer-events: auto; }
+.ctl-ov .cross { width: 150px; max-width: 34%; margin: 0; gap: 5px; }
+.ctl-ov .ov-finger { width: 270px; max-width: 58%; }
+.ctl-ov .lp { max-width: none; flex-direction: row; flex-wrap: wrap; gap: 5px; }
+.ctl-ov .lp > .btn { flex: 1 1 40%; min-height: 36px; }
+.ctl-ov .presses { flex: 1 1 100%; margin: 0; padding: 0; border: 0; gap: 5px; }
+.ctl-ov .presses .btn { min-height: 42px; }
+.ctl-ov .btn { background: rgba(16, 20, 24, .34); color: #fff; border: 1px solid rgba(255, 255, 255, .55); box-shadow: none; -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.ctl-ov .btn:hover, .ctl-ov .btn:active { background: rgba(16, 20, 24, .55); }
+.ctl-ov .btn.jog.step { color: #fff; font-size: 11px; }
+.ctl-ov .btn.press { background: rgba(30, 95, 190, .45); }
+.ctl-ov .btn.press.p-soft { background: rgba(30, 95, 190, .30); filter: none; }
+.ctl-ov .btn.press.p-hard { background: rgba(20, 60, 140, .62); filter: none; }
+.ctl-ov .btn.press.held { outline: 3px solid #fff; }
+.ov-toggle { position: absolute; top: 30px; right: 8px; font: inherit; font-size: 11px; font-weight: 800; color: #fff; background: rgba(16, 20, 24, .45); border: 1px solid rgba(255, 255, 255, .5); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.photo.tap .ctl-ov, .photo.tap .ov-toggle { display: none; }
+@media (max-width: 520px) { .ctl-ov .cross { width: 120px; } .ctl-ov .btn.jog { font-size: 18px; } .ctl-ov .presses .btn { min-height: 38px; font-size: 12px; } }
 .jread { margin: 0; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .jread b { color: var(--fg); }
 .frame { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
@@ -1070,9 +1089,11 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       <p class="note">Aim for OK with a gain of about 30–100. Low gain = magnet very close, high = far. 4 × 1.5 mm magnets: gap 0.5–1.5 mm.</p>
       <p class="note">Zero, direction, limits and power: open http://kinerex-joints.local on the home Wi-Fi.</p>`;
   }
+  // Controls on the photo: shown by default, hidden with the button in its corner (remembered on this device).
+  const ovShown = () => { try { return localStorage.getItem('kinerex.ovHide') !== '1'; } catch (e) { return true; } };
   function fingerWide(d, extras, list, here, admin, ctls, open) {
     const st = S.status[d.id], ph = lastPhoto[d.host], sv = [d].concat(extras);   // J1..J4 = servo 1..4
-    const M = motor(d.host), J = JOINT[d.host];
+    const M = motor(d.host), J = JOINT[d.host], ovOn = ovShown();
     const a = x => Math.round(S.angle[x.id] ?? 0);
     const stepTxt = M ? `${DEG_STEP[S.jogStep]}° turret, ${STEP_MM[S.jogStep]} mm tip` : `${STEP_MM[S.jogStep]} mm`;
     const jread = M ? jreadHtml(d.host)
@@ -1084,30 +1105,34 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     return `<section class="card fwide" aria-label="${esc(d.name)}">
       <div class="fw-photo">
         <section class="photo" aria-label="Photo from the eye of ${esc(d.name)}">${ph ? `<img src="${esc(ph)}" alt="Latest photo from ${esc(d.name)}">` : '<div class="empty">No photo yet. Tap Photo.</div>'}
-          <div class="cap"><span>${esc(d.name)} · EYE</span><span>${esc(lastPhoto[d.host + '_t'] || '')}</span></div></section>
+          <div class="cap"><span>${esc(d.name)} · EYE</span><span>${esc(lastPhoto[d.host + '_t'] || '')}</span></div>
+          ${ovOn ? `<div class="ctl-ov">
+        <div class="cross ov-cross" role="group" aria-label="Move the finger">
+          <span></span>${tipBtn(sv, 'y', 1, '▲', 'Up in the picture')}<span></span>
+          ${jb(0, -1, '◀', 'Left in the picture (turret)')}<button class="btn jog step" data-stepcycle="1" aria-label="Step size, now ${S.jogStep}">${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'}</button>${jb(0, 1, '▶', 'Right in the picture (turret)')}
+          <span></span>${tipBtn(sv, 'y', -1, '▼', 'Down in the picture')}<span></span>
+        </div>
+        ${sv[2] ? `<div class="ov-finger" role="group" aria-label="Finger"><div class="lp"><button class="btn lift" data-tip="${esc(d.host)}" data-ax="x" data-dir="-1" aria-label="Lift the finger away from the panel, one step">Lift</button>
+          <button class="btn lower" data-tip="${esc(d.host)}" data-ax="x" data-dir="1" aria-label="Lower the finger toward the panel, one step">Lower</button>
+          <div class="presses">${PRESSES.map(p => `<button class="btn primary press p-${p.k}" data-pressfw="${esc(d.host)}" data-mm="${p.mm}" data-hold="${p.hold}" aria-pressed="false" aria-label="${p.label} press, ${p.mm} mm, held as long as you hold: ${p.hint}" title="Hold to press · ${p.mm} mm · ${p.hint}">${p.label}<small>${p.mm} mm</small></button>`).join('')}</div></div></div>` : ''}
+          </div>` : ''}
+          <button class="ov-toggle" data-ovtoggle="1" aria-pressed="${ovOn}" title="${ovOn ? 'Hide the controls on the photo' : 'Show the controls on the photo'}">${ovOn ? 'Hide controls' : 'Show controls'}</button></section>
         ${darkNote(d)}
       </div>
       <div class="fw-fn frame" aria-label="Functions">
         <div class="fw-head"><button class="linkname" data-open="${esc(d.id)}" aria-label="Details for ${esc(d.name)}">Details ›</button><span class="panel-head">${batt(st)}${pill(st)}</span></div>
         ${d.camera || S.demo ? `<button class="btn fn" data-snap="${esc(d.id)}"><span aria-hidden="true">◉</span>Photo</button>` : ''}
+        ${ph ? `<button class="btn fn" data-savephoto="${esc(d.host)}" title="Save the photo as a JPEG (the camera picture only, without the controls)"><span aria-hidden="true">⤓</span>Save</button>` : ''}
         ${cloud && d.camera ? lightCtl(d) : ''}
         <button class="btn fn" data-teach="${esc(d.id)}"><span aria-hidden="true">✎</span>Teach</button>
         <button class="btn fn" data-open="${esc(d.id)}"><span aria-hidden="true">⌖</span>Buttons</button>
         ${M ? `<button class="btn fn stop" data-jstop="${esc(d.host)}"><span aria-hidden="true">■</span>Stop</button>` : ''}
       </div>
       <div class="fw-ctl">
-        <div class="frame"><h3>Move</h3>
-        <div class="cross" role="group" aria-label="Move the finger">
-          <span></span>${tipBtn(sv, 'y', 1, '▲', 'Up in the picture')}<span></span>
-          ${jb(0, -1, '◀', 'Left in the picture (turret)')}<button class="btn jog step" data-stepcycle="1" aria-label="Step size, now ${S.jogStep}">${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'}</button>${jb(0, 1, '▶', 'Right in the picture (turret)')}
-          <span></span>${tipBtn(sv, 'y', -1, '▼', 'Down in the picture')}<span></span>
-        </div>
-        <p class="note cross-note">Arrows move as the picture does. Step: ${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'} (${stepTxt}).${M ? ' Roll and Reach run while held.' : ''}</p>
+        <div class="frame"><h3>Position</h3>
+        <p class="note cross-note">Arrows on the photo move as the picture does; hold a press to keep pressing. Step: ${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'} (${stepTxt}).${M ? ' Roll and Reach run while held.' : ''}</p>
         <p class="jread" data-jread="${esc(d.host)}">${jread}</p>
         </div>
-        ${sv[2] ? `<div class="frame"><h3>Finger</h3><div class="lp"><button class="btn lift" data-tip="${esc(d.host)}" data-ax="x" data-dir="-1" aria-label="Lift the finger away from the panel, one step">Lift</button>
-          <button class="btn lower" data-tip="${esc(d.host)}" data-ax="x" data-dir="1" aria-label="Lower the finger toward the panel, one step">Lower</button>
-          <div class="presses">${PRESSES.map(p => `<button class="btn primary press p-${p.k}" data-pressfw="${esc(d.host)}" data-mm="${p.mm}" data-hold="${p.hold}" aria-pressed="false" aria-label="${p.label} press, ${p.mm} mm, held as long as you hold: ${p.hint}" title="Hold to press · ${p.mm} mm · ${p.hint}">${p.label}<small>${p.mm} mm</small></button>`).join('')}</div><p class="note cross-note">Hold to press, release to let go.</p></div></div>` : ''}
         ${M || sv[3] ? `<div class="frame"><h3>${M ? 'Roll and reach' : 'Roll'}</h3><div class="jrow">${M ? `<span>Roll</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>
           <span>Reach</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="-1" aria-label="Telescope in, hold">In</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="1" aria-label="Telescope out, hold">Out</button>`
           : sv[3] ? `<span>Roll</span><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>` : ''}</div></div>` : ''}
@@ -1581,6 +1606,11 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('lostpointercapture', stop);
       });
       v.querySelectorAll('[data-jstop]').forEach(b => b.onclick = () => { jStop(b.dataset.jstop); toast('Stopped'); });
+      v.querySelectorAll('[data-ovtoggle]').forEach(b => b.onclick = () => { try { localStorage.setItem('kinerex.ovHide', ovShown() ? '1' : '0'); } catch (e) {} render(); });
+      // Save: the camera JPEG itself, so the on-screen controls are never in it.
+      v.querySelectorAll('[data-savephoto]').forEach(b => b.onclick = () => { const h = b.dataset.savephoto, url = lastPhoto[h]; if (!url) return;
+        const a = document.createElement('a'); a.href = url; a.download = `kinerex-${h}-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.jpg`;
+        document.body.appendChild(a); a.click(); a.remove(); toast('Photo saved, without the controls'); });
       v.querySelectorAll('[data-jsetgo]').forEach(b => b.onclick = () => { const h = b.dataset.jsetgo;
         v.querySelectorAll(`[data-jset="${CSS.escape(h)}"]`).forEach(inp => { const val = parseFloat(inp.value); if (isFinite(val)) jGo(h, +inp.dataset.k, val); }); });
       v.querySelectorAll('[data-run]').forEach(b => b.onclick = () => {
