@@ -244,6 +244,19 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .fwide .fw-photo .photo { border: 1px solid var(--line); }
 .fw-fn.frame { padding: 10px; flex-direction: row; flex-wrap: wrap; align-items: center; }
 @media (min-width: 900px) { .fw-fn.frame { flex-direction: column; flex-wrap: nowrap; align-items: stretch; } }
+.dialbox { display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 6px; border-top: 1px solid var(--line); margin-top: 2px; }
+.dialbox .d-lab { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.dial { width: 88px; height: 88px; cursor: grab; touch-action: none; border-radius: 50%; outline-offset: 2px; }
+.dial:active { cursor: grabbing; }
+.dial svg { width: 100%; height: 100%; display: block; }
+.dial .d-track { fill: none; stroke: var(--line); stroke-width: 8; stroke-linecap: round; }
+.dial .d-val { fill: none; stroke: var(--accent); stroke-width: 8; stroke-linecap: round; }
+.dial .d-ticks line { stroke: var(--muted); stroke-width: 1.5; }
+.dial .d-knob { fill: var(--surface, #fff); stroke: var(--accent-ink, var(--accent)); stroke-width: 3; }
+.dial .d-num { font-size: 19px; font-weight: 800; fill: var(--fg); font-family: inherit; }
+.dialbox .d-steps { display: flex; gap: 6px; }
+.dialbox .d-steps .btn { width: 36px; min-height: 30px; padding: 0; font-size: 18px; font-weight: 800; }
+@media (max-width: 899px) { .dialbox { border-top: 0; margin: 0; padding: 0; flex-direction: row; gap: 8px; } .dial { width: 72px; height: 72px; } }
 .lp .presses { margin-top: 2px; }
 .poslist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .poslist .btn.pos { justify-content: flex-start; width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -454,7 +467,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     let startT;
     mq.on('connect', () => {
       S.net = 'online'; render();
-      mq.subscribe([`${ROOT}/+/status`, `${ROOT}/+/number/+/state`, `${ROOT}/+/sensor/+/state`, `${ROOT}/+/text_sensor/+/state`, `${ROOT}/+/power`, `${ROOT}/+/photo`, `${ROOT}/+/select/+/state`, `${ROOT}/app/state`, `${ROOT}/+/j/sensor/+/state`, `${ROOT}/+/j/text_sensor/+/state`, `${ROOT}/+/j/status`], () => {
+      mq.subscribe([`${ROOT}/+/status`, `${ROOT}/+/number/+/state`, `${ROOT}/+/sensor/+/state`, `${ROOT}/+/text_sensor/+/state`, `${ROOT}/+/power`, `${ROOT}/+/photo`, `${ROOT}/+/select/+/state`, `${ROOT}/app/state`, `${ROOT}/+/j/sensor/+/state`, `${ROOT}/+/j/text_sensor/+/state`, `${ROOT}/+/j/number/+/state`, `${ROOT}/+/j/status`], () => {
         // Retained messages arrive right after the subscription is confirmed. If no shared state comes, there is none yet.
         clearTimeout(startT); startT = setTimeout(() => { if (!pulled) takeShared({}); }, 2500);
       });
@@ -659,6 +672,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     const J = JOINT[h] = JOINT[h] || { a: [null, null, null], st: ['', '', ''], mag: ['', '', ''], gain: [null, null, null], on: true };
     const m = /^j([123])_(angle|state|magnet|magnet_gain)$/.exec(key);
     if (kind === 'status') { J.on = msg === 'online'; return true; }
+    if (kind === 'number' && key === 'speed_override') { const v = parseFloat(msg); if (isFinite(v) && !ovrDrag) { OVR[h] = v; ovrStore(h); document.querySelectorAll(`[data-dial="${CSS.escape(h)}"]`).forEach(el => dialPaint(el, v)); } return false; }
     if (!m) return false;
     const k = +m[1] - 1;
     if (m[2] === 'magnet') { const was = J.mag[k]; J.mag[k] = msg; if (was && msg !== was && msg !== 'OK') toast(`J${k + 1} magnet: ${msg}`); return true; }
@@ -1089,6 +1103,35 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       <p class="note">Aim for OK with a gain of about 30–100. Low gain = magnet very close, high = far. 4 × 1.5 mm magnets: gap 0.5–1.5 mm.</p>
       <p class="note">Zero, direction, limits and power: open http://kinerex-joints.local on the home Wi-Fi.</p>`;
   }
+  // ---------- Speed override dial (like a CNC feed override): scales every motion, 10-100 % ----------
+  // Joints: the C3 scales its top power (number speed_override). Roll and Reach: the app scales its run value.
+  const OVR = {}; let ovrDrag = false;
+  const ovrGet = h => { if (OVR[h] == null) { try { OVR[h] = +(localStorage.getItem('kinerex.speed.' + h) || 100); } catch (e) { OVR[h] = 100; } } return OVR[h]; };
+  const ovrStore = h => { try { localStorage.setItem('kinerex.speed.' + h, String(OVR[h])); } catch (e) {} };
+  let ovrT;
+  const ovrSet = (h, v, send = true) => { v = Math.max(10, Math.min(100, Math.round(v / 5) * 5)); OVR[h] = v; ovrStore(h);
+    document.querySelectorAll(`[data-dial="${CSS.escape(h)}"]`).forEach(el => dialPaint(el, v));
+    if (send) { clearTimeout(ovrT); ovrT = setTimeout(() => { if (motor(h)) jpub(h, 'j/number/speed_override/command', v); }, 200); } };
+  // Dial geometry: 270° sweep from bottom left (10 %) to bottom right (100 %).
+  const DA0 = 135, DSW = 270, dialAng = v => DA0 + (v - 10) / 90 * DSW;
+  const arcPath = (a0, a1, r) => { const p = a => [50 + r * Math.cos(a * Math.PI / 180), 50 + r * Math.sin(a * Math.PI / 180)];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1); return `M${x0.toFixed(2)} ${y0.toFixed(2)} A${r} ${r} 0 ${a1 - a0 > 180 ? 1 : 0} 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`; };
+  function dialPaint(el, v) {
+    const a = dialAng(v), k = el.querySelector('.d-val'), n = el.querySelector('.d-knob'), t = el.querySelector('.d-num');
+    if (k) k.setAttribute('d', arcPath(DA0, Math.max(DA0 + 0.5, a), 40));
+    if (n) { n.setAttribute('cx', (50 + 40 * Math.cos(a * Math.PI / 180)).toFixed(2)); n.setAttribute('cy', (50 + 40 * Math.sin(a * Math.PI / 180)).toFixed(2)); }
+    if (t) t.textContent = v + '%';
+    el.setAttribute('aria-valuenow', v); el.setAttribute('aria-valuetext', v + ' percent speed');
+  }
+  function dialHtml(h) {
+    const v = ovrGet(h), ticks = [10, 25, 50, 75, 100].map(x => { const a = dialAng(x) * Math.PI / 180;
+      return `<line x1="${(50 + 45 * Math.cos(a)).toFixed(1)}" y1="${(50 + 45 * Math.sin(a)).toFixed(1)}" x2="${(50 + 49 * Math.cos(a)).toFixed(1)}" y2="${(50 + 49 * Math.sin(a)).toFixed(1)}"/>`; }).join('');
+    return `<div class="dialbox"><span class="d-lab">Speed</span>
+      <div class="dial" data-dial="${esc(h)}" role="slider" tabindex="0" aria-label="Speed override for all motions" aria-valuemin="10" aria-valuemax="100" aria-valuenow="${v}" title="Speed override: drag round, scroll, or use the arrow keys">
+        <svg viewBox="0 0 100 100" aria-hidden="true"><path class="d-track" d="${arcPath(DA0, DA0 + DSW, 40)}"/><path class="d-val" d=""/><g class="d-ticks">${ticks}</g>
+          <circle class="d-knob" r="6" cx="0" cy="0"/><text class="d-num" x="50" y="56" text-anchor="middle"></text></svg></div>
+      <div class="d-steps"><button class="btn small" data-dialstep="${esc(h)}" data-d="-10" aria-label="Slower, minus 10 percent">−</button><button class="btn small" data-dialstep="${esc(h)}" data-d="10" aria-label="Faster, plus 10 percent">+</button></div></div>`;
+  }
   // Controls on the photo: shown by default, hidden with the button in its corner (remembered on this device).
   const ovShown = () => { try { return localStorage.getItem('kinerex.ovHide') !== '1'; } catch (e) { return true; } };
   function fingerWide(d, extras, list, here, admin, ctls, open) {
@@ -1127,6 +1170,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         <button class="btn fn" data-teach="${esc(d.id)}"><span aria-hidden="true">✎</span>Teach</button>
         <button class="btn fn" data-open="${esc(d.id)}"><span aria-hidden="true">⌖</span>Buttons</button>
         ${M ? `<button class="btn fn stop" data-jstop="${esc(d.host)}"><span aria-hidden="true">■</span>Stop</button>` : ''}
+        ${dialHtml(d.host)}
       </div>
       <div class="fw-ctl">
         <div class="frame"><h3>Position</h3>
@@ -1601,11 +1645,25 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       v.querySelectorAll('[data-hrun]').forEach(b => { let rep;
         const send = val => jpub(b.dataset.hrun, `number/${b.dataset.num}/command`, val);
         const stop = () => { if (rep) { clearInterval(rep); rep = null; holdLock = Math.max(0, holdLock - 1); send(0); } };
-        b.addEventListener('pointerdown', ev => { ev.preventDefault(); b.setPointerCapture(ev.pointerId); const val = 50 * +b.dataset.dir;
+        b.addEventListener('pointerdown', ev => { ev.preventDefault(); b.setPointerCapture(ev.pointerId); const val = Math.round(60 * ovrGet(b.dataset.hrun) / 100) * +b.dataset.dir;
           if (rep) return; if (send(val)) { holdLock++; rep = setInterval(() => send(val), 400); } });
         b.addEventListener('pointerup', stop); b.addEventListener('pointercancel', stop); b.addEventListener('lostpointercapture', stop);
       });
       v.querySelectorAll('[data-jstop]').forEach(b => b.onclick = () => { jStop(b.dataset.jstop); toast('Stopped'); });
+      v.querySelectorAll('[data-dial]').forEach(el => { const h = el.dataset.dial; dialPaint(el, ovrGet(h));
+        const fromEv = ev => { const r = el.getBoundingClientRect(); let a = Math.atan2(ev.clientY - (r.top + r.height / 2), ev.clientX - (r.left + r.width / 2)) * 180 / Math.PI;
+          if (a < 0) a += 360; let rel = a - DA0; if (rel < 0) rel += 360;
+          if (rel > DSW) rel = rel - DSW < (360 - DSW) / 2 ? DSW : 0;          // the gap at the bottom snaps to the nearer end
+          return 10 + rel / DSW * 90; };
+        el.addEventListener('pointerdown', ev => { ev.preventDefault(); el.setPointerCapture(ev.pointerId); ovrDrag = true; holdLock++; ovrSet(h, fromEv(ev)); });
+        el.addEventListener('pointermove', ev => { if (ovrDrag && el.hasPointerCapture(ev.pointerId)) ovrSet(h, fromEv(ev)); });
+        const end = () => { if (!ovrDrag) return; ovrDrag = false; holdLock = Math.max(0, holdLock - 1); };
+        el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end); el.addEventListener('lostpointercapture', end);
+        el.addEventListener('wheel', ev => { ev.preventDefault(); ovrSet(h, ovrGet(h) + (ev.deltaY < 0 ? 5 : -5)); }, { passive: false });
+        el.addEventListener('keydown', ev => { const k = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5, PageUp: 10, PageDown: -10, Home: -100, End: 100 }[ev.key];
+          if (k) { ev.preventDefault(); ovrSet(h, ovrGet(h) + k); } });
+      });
+      v.querySelectorAll('[data-dialstep]').forEach(b => b.onclick = () => ovrSet(b.dataset.dialstep, ovrGet(b.dataset.dialstep) + +b.dataset.d));
       v.querySelectorAll('[data-ovtoggle]').forEach(b => b.onclick = () => { try { localStorage.setItem('kinerex.ovHide', ovShown() ? '1' : '0'); } catch (e) {} render(); });
       // Save: the camera JPEG itself, so the on-screen controls are never in it.
       v.querySelectorAll('[data-savephoto]').forEach(b => b.onclick = () => { const h = b.dataset.savephoto, url = lastPhoto[h]; if (!url) return;
