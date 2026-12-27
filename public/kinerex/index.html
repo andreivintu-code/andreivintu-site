@@ -1580,7 +1580,19 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       v.querySelectorAll('[data-teach]').forEach(b => b.onclick = () => teachSheet(mv(dev(b.dataset.teach))));
       // Arrow cross: each tap moves one joint by the step size; the readout updates in place.
       const jt = {};
-      v.querySelectorAll('[data-jog]').forEach(b => b.onclick = () => {
+      v.querySelectorAll('[data-jog]').forEach(b => {
+        // Motor joints: the arrow runs the joint for as long as it is held (j1_run etc. on the joints board),
+        // repeated every 0.4 s; the board stops by itself 0.8 s after the last repeat.
+        const xj = S.devices.find(y => y.id === b.dataset.jog);
+        if (xj && motor(xj.host)) { let rep = null; const k = (xj.servo || 1) - 1;
+          const send = val => jpub(xj.host, `j/number/j${k + 1}_run/command`, val);
+          const stop = () => { if (!rep) return; clearInterval(rep); rep = null; holdLock = Math.max(0, holdLock - 1); send(0); b.classList.remove('held'); };
+          b.addEventListener('pointerdown', ev => { ev.preventDefault(); b.setPointerCapture(ev.pointerId); if (rep) return;
+            const val = Math.round(60 * ovrGet(xj.host) / 100) * +b.dataset.dir;
+            if (send(val)) { holdLock++; b.classList.add('held'); rep = setInterval(() => send(val), 400); } });
+          ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(e => b.addEventListener(e, stop));
+          b.onclick = ev => ev.preventDefault(); return; }
+        b.onclick = () => {
         const x = S.devices.find(y => y.id === b.dataset.jog); if (!x) return;
         if (motor(x.host)) { const k = (x.servo || 1) - 1; jGo(x.host, k, jTarget(x.host, k) + (+b.dataset.dir) * DEG_STEP[S.jogStep]); redrawSoon(); return; }
         const nv = Math.max(-100, Math.min(100, Math.round((S.angle[x.id] ?? 0) + (+b.dataset.dir) * S.jogStep)));
@@ -1588,7 +1600,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         const r = v.querySelector(`[data-jread="${CSS.escape(x.host)}"]`);
         if (r) { const sv = [S.devices.find(y => y.host === x.host && !(y.servo > 1))].concat(S.devices.filter(y => y.host === x.host && y.servo > 1).sort((p, q) => p.servo - q.servo));
           r.innerHTML = sv.slice(0, 3).filter(Boolean).map((y, k) => `J${k + 1} <b>${Math.round(S.angle[y.id] ?? 0)}</b>`).join(' · '); }
-      });
+      }; });
       const fingerOf = host => [S.devices.find(y => y.host === host && !(y.servo > 1))].concat(S.devices.filter(y => y.host === host && y.servo > 1).sort((p, q) => p.servo - q.servo));
       const showRead = host => { const r = v.querySelector(`[data-jread="${CSS.escape(host)}"]`); if (r) r.innerHTML = fingerOf(host).slice(0, 3).filter(Boolean).map((y, k) => `J${k + 1} <b>${Math.round(S.angle[y.id] ?? 0)}</b>`).join(' · '); };
       const moveTip = (host, dx, dy, now) => { const sv = fingerOf(host); if (!sv[1] || !sv[2]) return;
