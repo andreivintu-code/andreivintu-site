@@ -1587,10 +1587,12 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         const xj = S.devices.find(y => y.id === b.dataset.jog); let rep = null, held = false;
         const send = val => jpub(xj.host, `j/number/j${(xj.servo || 1)}_run/command`, val);
         const stop = () => { if (!rep) return; clearInterval(rep); rep = null; holdLock = Math.max(0, holdLock - 1); send(0); b.classList.remove('held'); };
-        b.addEventListener('pointerdown', ev => { if (!xj || !motor(xj.host)) return; ev.preventDefault(); held = true;
+        b.addEventListener('pointerdown', ev => { if (!xj) return;
+          if (!motor(xj.host)) { toast('J' + (xj.servo || 1) + ': no joint angles from the annex yet, so the arrow cannot drive it'); return; }
+          ev.preventDefault(); held = true;
           try { b.setPointerCapture(ev.pointerId); } catch (e) {} if (rep) return;
           const val = Math.round(60 * ovrGet(xj.host) / 100) * +b.dataset.dir;
-          if (send(val)) { holdLock++; b.classList.add('held'); rep = setInterval(() => send(val), 400); } });
+          if (send(val)) { holdLock++; b.classList.add('held'); rep = setInterval(() => send(val), 400); toast(`J${xj.servo || 1} turning while held (${val}) · build 27-12b`); } });
         ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(e => b.addEventListener(e, stop));
         b.onclick = () => {
         if (held) { held = false; return; }                // a motor joint already ran while held
