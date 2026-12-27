@@ -1582,17 +1582,18 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       const jt = {};
       v.querySelectorAll('[data-jog]').forEach(b => {
         // Motor joints: the arrow runs the joint for as long as it is held (j1_run etc. on the joints board),
-        // repeated every 0.4 s; the board stops by itself 0.8 s after the last repeat.
-        const xj = S.devices.find(y => y.id === b.dataset.jog);
-        if (xj && motor(xj.host)) { let rep = null; const k = (xj.servo || 1) - 1;
-          const send = val => jpub(xj.host, `j/number/j${k + 1}_run/command`, val);
-          const stop = () => { if (!rep) return; clearInterval(rep); rep = null; holdLock = Math.max(0, holdLock - 1); send(0); b.classList.remove('held'); };
-          b.addEventListener('pointerdown', ev => { ev.preventDefault(); b.setPointerCapture(ev.pointerId); if (rep) return;
-            const val = Math.round(60 * ovrGet(xj.host) / 100) * +b.dataset.dir;
-            if (send(val)) { holdLock++; b.classList.add('held'); rep = setInterval(() => send(val), 400); } });
-          ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(e => b.addEventListener(e, stop));
-          b.onclick = ev => ev.preventDefault(); return; }
+        // repeated every 0.4 s; the board stops by itself 0.8 s after the last repeat. Checked at press time,
+        // because the joint angles may arrive after this view was drawn.
+        const xj = S.devices.find(y => y.id === b.dataset.jog); let rep = null, held = false;
+        const send = val => jpub(xj.host, `j/number/j${(xj.servo || 1)}_run/command`, val);
+        const stop = () => { if (!rep) return; clearInterval(rep); rep = null; holdLock = Math.max(0, holdLock - 1); send(0); b.classList.remove('held'); };
+        b.addEventListener('pointerdown', ev => { if (!xj || !motor(xj.host)) return; ev.preventDefault(); held = true;
+          try { b.setPointerCapture(ev.pointerId); } catch (e) {} if (rep) return;
+          const val = Math.round(60 * ovrGet(xj.host) / 100) * +b.dataset.dir;
+          if (send(val)) { holdLock++; b.classList.add('held'); rep = setInterval(() => send(val), 400); } });
+        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(e => b.addEventListener(e, stop));
         b.onclick = () => {
+        if (held) { held = false; return; }                // a motor joint already ran while held
         const x = S.devices.find(y => y.id === b.dataset.jog); if (!x) return;
         if (motor(x.host)) { const k = (x.servo || 1) - 1; jGo(x.host, k, jTarget(x.host, k) + (+b.dataset.dir) * DEG_STEP[S.jogStep]); redrawSoon(); return; }
         const nv = Math.max(-100, Math.min(100, Math.round((S.angle[x.id] ?? 0) + (+b.dataset.dir) * S.jogStep)));
