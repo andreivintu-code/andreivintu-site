@@ -337,6 +337,14 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
 .limtab caption { text-align: left; font-weight: 700; padding-bottom: 4px; }
 .limtab th, .limtab td { padding: 3px 6px 3px 0; }
 .limtab input { width: 5.2em; margin-right: 4px; }
+.tm-toggle { top: 54px; } .tm-set { top: 78px; } .tm-toggle.on { background: var(--accent, #1f5fbf); }
+.tm-layer { position: absolute; inset: 0; cursor: crosshair; z-index: 1; }
+.tm-tip, .tm-hit { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; pointer-events: none; }
+.tm-tip { border: 2px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.5); }
+.tm-tip::after { content: ''; position: absolute; inset: 8px; border-radius: 50%; background: #fff; }
+.tm-hit { border: 2px solid #ffcc33; box-shadow: 0 0 0 2px rgba(0,0,0,.5); animation: tmhit 2.5s ease-out forwards; }
+@keyframes tmhit { to { opacity: 0; transform: scale(1.6); } }
+.photo .ov-toggle { z-index: 2; } .photo .ctl-ov { z-index: 2; }
 </style>
 
 <div class="app">
@@ -1129,6 +1137,9 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         const cell = (w, v) => `<td><input type="number" step="0.5" inputmode="decimal" data-lim="${esc(d.host)}" data-k="${k}" data-w="${w}" value="${v == null ? '' : v}" aria-label="J${k + 1} ${w === 'min' ? 'lower' : 'upper'} limit"><button class="btn small" data-limhere="${esc(d.host)}" data-k="${k}" data-w="${w}" title="Take the joint's angle now">here</button></td>`;
         return `<tr><th>J${k + 1}</th>${cell('min', lm[0])}${cell('max', lm[1])}</tr>`; }).join('')}</table>
       <p class="note">Moves stop at these limits. Held arrows stop there too once that joint's magnet reads OK. "here" takes the angle the joint is at now.</p>
+      <div class="jset"><label>Tap to move: turret <input type="number" step="100" min="200" data-tmcal="msJ1" value="${tmGet('msJ1', 2500)}"> ms per picture width</label>
+        <label>arm <input type="number" step="100" min="200" data-tmcal="msJ2" value="${tmGet('msJ2', 3000)}"> ms per picture height</label></div>
+      <p class="note">If a tap overshoots, lower the number; if it falls short, raise it.</p>
       <p class="note">Zero, direction and power: open http://kinerex-joints.local on the home Wi-Fi.</p>`;
   }
   // ---------- Speed override dial (like a CNC feed override): scales every motion, 10-100 % ----------
@@ -1160,6 +1171,25 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           <circle class="d-knob" r="6" cx="0" cy="0"/><text class="d-num" x="50" y="56" text-anchor="middle"></text></svg></div>
       <div class="d-steps"><button class="btn small" data-dialstep="${esc(h)}" data-d="-10" aria-label="Slower, minus 10 percent">−</button><button class="btn small" data-dialstep="${esc(h)}" data-d="10" aria-label="Faster, plus 10 percent">+</button></div></div>`;
   }
+  // ---------- Tap to move (rough): tap the photo, the finger heads there ----------
+  // The camera rides on the arm, so a tap is an offset from the fingertip in the picture: left/right -> J1 runs,
+  // up/down -> J2 runs, each for a time in proportion to the distance (no sensors needed). Then a new photo.
+  const TM = { on: {}, setPt: {} };
+  const tmGet = (k, dflt) => { try { const v = parseFloat(localStorage.getItem('kinerex.tm.' + k)); return isFinite(v) ? v : dflt; } catch (e) { return dflt; } };
+  const tmSet = (k, v) => { try { localStorage.setItem('kinerex.tm.' + k, String(v)); } catch (e) {} };
+  const tmPt = h => [tmGet(h + '.x', 0.5), tmGet(h + '.y', 0.6)];
+  function tmGo(h, fx, fy) {
+    const [px, py] = tmPt(h), dx = fx - px, dy = fy - py;
+    const msJ1 = tmGet('msJ1', 2500), msJ2 = tmGet('msJ2', 3000);   // ms for a full picture width / height
+    const runFor = (k, dir, ms) => { if (ms < 60) return 0; const val = Math.max(1, Math.round(60 * ovrGet(h) / 100 * (k === 1 ? turretShare() : 1))) * dir;
+      const tick = () => jpub(h, `j/number/j${k}_run/command`, val); tick(); const iv = setInterval(tick, 400);
+      setTimeout(() => { clearInterval(iv); jpub(h, `j/number/j${k}_run/command`, 0); }, ms); return ms; };
+    const t1 = runFor(1, dx > 0 ? 1 : -1, Math.min(4000, Math.abs(dx) * msJ1));
+    const t2 = runFor(2, dy < 0 ? 1 : -1, Math.min(4000, Math.abs(dy) * msJ2));
+    toast(`Moving: turret ${dx > 0 ? 'right' : 'left'} ${Math.round(t1)} ms, arm ${dy < 0 ? 'up' : 'down'} ${Math.round(t2)} ms`);
+    const d = S.devices.find(x => x.host === h && !(x.servo > 1));
+    setTimeout(() => { const b = d && document.querySelector(`[data-snap="${CSS.escape(d.id)}"]`); if (b) b.click(); }, Math.max(t1, t2) + 700);
+  }
   // Controls on the photo: shown by default, hidden with the button in its corner (remembered on this device).
   const ovShown = () => { try { return localStorage.getItem('kinerex.ovHide') !== '1'; } catch (e) { return true; } };
   function fingerWide(d, extras, list, here, admin, ctls, open) {
@@ -1190,6 +1220,9 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           <button class="btn lower" data-tip="${esc(d.host)}" data-ax="x" data-dir="1" aria-label="Lower the finger toward the panel, one step">Lower</button>
           <div class="presses">${PRESSES.map(p => `<button class="btn primary press p-${p.k}" data-pressfw="${esc(d.host)}" data-mm="${p.mm}" data-hold="${p.hold}" aria-pressed="false" aria-label="${p.label} press, ${p.mm} mm, held as long as you hold: ${p.hint}" title="Hold to press · ${p.mm} mm · ${p.hint}">${p.label}<small>${p.mm} mm</small></button>`).join('')}</div></div></div>` : ''}
           </div>` : ''}
+          ${M ? `<button class="ov-toggle tm-toggle${TM.on[d.host] ? ' on' : ''}" data-tmtoggle="${esc(d.host)}" aria-pressed="${!!TM.on[d.host]}" title="Tap to move: tap the photo where the finger should go">${TM.on[d.host] ? (TM.setPt[d.host] ? 'Tap the fingertip' : 'Tap to move: on') : 'Tap to move'}</button>
+          ${TM.on[d.host] ? `<button class="ov-toggle tm-set" data-tmset="${esc(d.host)}" title="Mark where the fingertip is in the picture">Set fingertip</button>
+          <div class="tm-layer" data-tmlayer="${esc(d.host)}"><span class="tm-tip" style="left:${tmPt(d.host)[0] * 100}%;top:${tmPt(d.host)[1] * 100}%"></span></div>` : ''}` : ''}
           <button class="ov-toggle" data-ovtoggle="1" aria-pressed="${ovOn}" title="${ovOn ? 'Hide the controls on the photo' : 'Show the controls on the photo'}">${ovOn ? 'Hide controls' : 'Show controls'}</button></section>
         ${darkNote(d)}
         <div class="fw-under">
@@ -1747,6 +1780,14 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           if (k) { ev.preventDefault(); ovrSet(h, ovrGet(h) + k); } });
       });
       v.querySelectorAll('[data-dialstep]').forEach(b => b.onclick = () => ovrSet(b.dataset.dialstep, ovrGet(b.dataset.dialstep) + +b.dataset.d));
+      v.querySelectorAll('[data-tmtoggle]').forEach(b => b.onclick = () => { const h = b.dataset.tmtoggle; TM.on[h] = !TM.on[h]; TM.setPt[h] = false;
+        if (TM.on[h]) toast('Tap to move: tap the photo where the finger should go. First time: Set fingertip.'); render(); });
+      v.querySelectorAll('[data-tmset]').forEach(b => b.onclick = () => { const h = b.dataset.tmset; TM.setPt[h] = true; render(); });
+      v.querySelectorAll('[data-tmlayer]').forEach(el => el.onclick = ev => { const h = el.dataset.tmlayer, r = el.getBoundingClientRect();
+        const fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;
+        if (TM.setPt[h]) { tmSet(h + '.x', fx); tmSet(h + '.y', fy); TM.setPt[h] = false; toast('Fingertip marked'); render(); return; }
+        const m = document.createElement('span'); m.className = 'tm-hit'; m.style.left = fx * 100 + '%'; m.style.top = fy * 100 + '%'; el.appendChild(m); setTimeout(() => m.remove(), 2500);
+        tmGo(h, fx, fy); });
       v.querySelectorAll('[data-ovtoggle]').forEach(b => b.onclick = () => { try { localStorage.setItem('kinerex.ovHide', ovShown() ? '1' : '0'); } catch (e) {} render(); });
       // Save: the camera JPEG itself, so the on-screen controls are never in it.
       v.querySelectorAll('[data-savephoto]').forEach(b => b.onclick = () => { const h = b.dataset.savephoto, url = lastPhoto[h]; if (!url) return;
@@ -1755,6 +1796,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       const limSend = (h, k, w, val) => { if (!isFinite(val)) return; const J = JOINT[h] || {};
         J.lim = J.lim || [[null, null], [null, null], [null, null]]; J.lim[k][w === 'min' ? 0 : 1] = val;
         if (jpub(h, 'j/cfg', JSON.stringify({ j: k + 1, [w]: val }))) toast(`J${k + 1} ${w === 'min' ? 'lower' : 'upper'} limit ${val}°`); };
+      v.querySelectorAll('[data-tmcal]').forEach(el => el.onchange = () => { const x = parseFloat(el.value); if (isFinite(x) && x >= 100) tmSet(el.dataset.tmcal, x); });
       v.querySelectorAll('[data-lim]').forEach(el => el.onchange = () => limSend(el.dataset.lim, +el.dataset.k, el.dataset.w, parseFloat(el.value)));
       v.querySelectorAll('[data-limhere]').forEach(b => b.onclick = () => { const h = b.dataset.limhere, k = +b.dataset.k, J = JOINT[h];
         const a = J && J.a[k]; if (a == null) return toast(`J${k + 1}: no angle yet`);
