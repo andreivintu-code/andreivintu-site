@@ -1077,6 +1077,9 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   // Step slider 1..15: millimetres for the fingertip; the turret step follows it (1 -> 0.5 deg ... 15 -> 10 deg).
   const mmStep = () => S.jogStep;
   const degStep = () => Math.max(0.5, Math.round(S.jogStep * 0.67 * 2) / 2);
+  // Turret speed share from the same slider: 1 = slow creep (the joints board pulses the motor), 15 = full.
+  const turretShare = () => S.jogStep / 15;
+  const turretTxt = () => `turret ${Math.round(turretShare() * 100)} %`;
   const stepName = () => S.jogStep <= 3 ? 'fine' : S.jogStep <= 8 ? 'mid' : 'coarse';
   // Camera-relative moves. Side view of the arm as in the Teach sheet: J2 at the origin, x toward the panel,
   // y up along the panel; link 75 mm, finger 45 mm, 1 slider unit = 0.9°. Up/down in the picture = fingertip
@@ -1143,7 +1146,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     const st = S.status[d.id], ph = lastPhoto[d.host], sv = [d].concat(extras);   // J1..J4 = servo 1..4
     const M = motor(d.host), J = JOINT[d.host], ovOn = ovShown();
     const a = x => Math.round(S.angle[x.id] ?? 0);
-    const stepTxt = M ? `${degStep()}° turret, ${mmStep()} mm tip` : `${mmStep()} mm`;
+    const stepTxt = M ? `${turretTxt()}, tip ${mmStep()} mm` : `${mmStep()} mm`;
     const jread = M ? jreadHtml(d.host)
       : sv.slice(0, 3).map((x, k) => `J${k + 1} <b>${a(x)}</b>`).join(' · ');
     const jb = (k, dir, sym, label, cls = '') => sv[k] ? `<button class="btn jog ${cls}" data-jog="${esc(sv[k].id)}" data-dir="${dir}" aria-label="${label}">${sym}</button>` : '<span></span>';
@@ -1180,7 +1183,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       <div class="fw-ctl">
         <div class="frame"><h3>Position</h3>
         <label class="step-slider"><span>Step</span><input type="range" min="1" max="15" step="1" value="${S.jogStep}" data-stepslider aria-label="Step size"><output data-stepout data-m="${M ? 1 : 0}">${stepTxt}</output></label>
-        <p class="note cross-note">Arrows on the photo move as the picture does; hold a press to keep pressing.${M ? ' Turret arrows: a short tap moves one step, holding keeps it turning. Roll and Reach run while held.' : ''}</p>
+        <p class="note cross-note">Arrows on the photo move as the picture does; hold a press to keep pressing.${M ? ' Turret arrows: a tap nudges, holding keeps it turning; the slider sets how fast (far left = slow creep). Roll and Reach run while held.' : ''}</p>
         <p class="jread" data-jread="${esc(d.host)}">${jread}</p>
         </div>
         ${M || sv[3] ? `<div class="frame"><h3>${M ? 'Roll and reach' : 'Roll'}</h3><div class="jrow">${M ? `<span>Roll</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>
@@ -1601,11 +1604,13 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           b.classList.add('held'); holdLock++;           // no redraw while the finger is down: it would orphan the press
           // Held past 0.3 s: run while held. Released earlier: one step (see the release handler).
           tapT = setTimeout(() => { tapT = null; if (!b.isConnected) { holdLock = Math.max(0, holdLock - 1); return; }
-            const val = Math.round(60 * ovrGet(xj.host) / 100) * +b.dataset.dir;
+            const val = Math.max(1, Math.round(60 * ovrGet(xj.host) / 100 * turretShare())) * +b.dataset.dir;
             if (send(val)) rep = setInterval(() => { if (!b.isConnected) return stop(); send(val); }, 400);
             else { b.classList.remove('held'); holdLock = Math.max(0, holdLock - 1); } }, 300); });
         const release = () => { if (tapT) { clearTimeout(tapT); tapT = null; b.classList.remove('held'); holdLock = Math.max(0, holdLock - 1);
-            const k = (xj.servo || 1) - 1; jGo(xj.host, k, jTarget(xj.host, k) + (+b.dataset.dir) * degStep()); redrawSoon(); return; }
+            // Tap: a short run at the slider speed (works without the sensor too)
+            const val = Math.max(1, Math.round(60 * ovrGet(xj.host) / 100 * turretShare())) * +b.dataset.dir;
+            if (send(val)) setTimeout(() => send(0), 250); return; }
           stop(); };
         ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(e => b.addEventListener(e, release));
         b.onclick = () => {
@@ -1664,7 +1669,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       v.querySelectorAll('[data-stepcycle]').forEach(b => b.onclick = () => { const i = JOG_STEPS.findIndex(x => x > S.jogStep); S.jogStep = JOG_STEPS[i < 0 ? 0 : i]; store.set('jogStep', S.jogStep); render(); });
       v.querySelectorAll('[data-stepslider]').forEach(el => {
         el.oninput = () => { S.jogStep = +el.value; store.set('jogStep', S.jogStep);
-          v.querySelectorAll('[data-stepout]').forEach(o => o.textContent = o.dataset.m === '1' ? `${degStep()}° turret, ${mmStep()} mm tip` : `${mmStep()} mm`);
+          v.querySelectorAll('[data-stepout]').forEach(o => o.textContent = o.dataset.m === '1' ? `${turretTxt()}, tip ${mmStep()} mm` : `${mmStep()} mm`);
           v.querySelectorAll('[data-stepcycle]').forEach(b => b.textContent = stepName()); };
         el.onchange = () => redrawSoon(); });
       // Fingertip roll (endless servo): turns while held, stops on release.
