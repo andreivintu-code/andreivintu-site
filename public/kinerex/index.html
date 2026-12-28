@@ -323,6 +323,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   .magtab th, .magtab td { padding: 3px 10px 3px 0; text-align: left; }
   .magtab td.ok { color: #2e7d4f; font-weight: 700; }
   .magtab td.bad { color: var(--warn, #b4462b); font-weight: 700; }
+.step-slider{display:flex;align-items:center;gap:.6rem;margin:.6rem 0 .2rem;font-size:.85rem}.step-slider input{flex:1;accent-color:currentColor}.step-slider output{min-width:9.5em;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted,#666)}
 </style>
 
 <div class="app">
@@ -1073,6 +1074,10 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   // Photo top-left (about two thirds), a narrow column of functions beside it, then the arrow cross
   // with the saved positions below it. On a phone the same parts stack. Steps are slider units (0.9° each).
   const JOG_STEPS = [2, 5, 15];
+  // Step slider 1..15: millimetres for the fingertip; the turret step follows it (1 -> 0.5 deg ... 15 -> 10 deg).
+  const mmStep = () => S.jogStep;
+  const degStep = () => Math.max(0.5, Math.round(S.jogStep * 0.67 * 2) / 2);
+  const stepName = () => S.jogStep <= 3 ? 'fine' : S.jogStep <= 8 ? 'mid' : 'coarse';
   // Camera-relative moves. Side view of the arm as in the Teach sheet: J2 at the origin, x toward the panel,
   // y up along the panel; link 75 mm, finger 45 mm, 1 slider unit = 0.9°. Up/down in the picture = fingertip
   // up/down along the panel at the same distance (J2 and J3 together); left/right = turret (J1).
@@ -1138,7 +1143,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     const st = S.status[d.id], ph = lastPhoto[d.host], sv = [d].concat(extras);   // J1..J4 = servo 1..4
     const M = motor(d.host), J = JOINT[d.host], ovOn = ovShown();
     const a = x => Math.round(S.angle[x.id] ?? 0);
-    const stepTxt = M ? `${DEG_STEP[S.jogStep]}° turret, ${STEP_MM[S.jogStep]} mm tip` : `${STEP_MM[S.jogStep]} mm`;
+    const stepTxt = M ? `${degStep()}° turret, ${mmStep()} mm tip` : `${mmStep()} mm`;
     const jread = M ? jreadHtml(d.host)
       : sv.slice(0, 3).map((x, k) => `J${k + 1} <b>${a(x)}</b>`).join(' · ');
     const jb = (k, dir, sym, label, cls = '') => sv[k] ? `<button class="btn jog ${cls}" data-jog="${esc(sv[k].id)}" data-dir="${dir}" aria-label="${label}">${sym}</button>` : '<span></span>';
@@ -1152,7 +1157,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           ${ovOn ? `<div class="ctl-ov">
         <div class="cross ov-cross" role="group" aria-label="Move the finger">
           <span></span>${tipBtn(sv, 'y', 1, '▲', 'Up in the picture')}<span></span>
-          ${jb(0, -1, '◀', 'Left in the picture (turret)')}<button class="btn jog step" data-stepcycle="1" aria-label="Step size, now ${S.jogStep}">${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'}</button>${jb(0, 1, '▶', 'Right in the picture (turret)')}
+          ${jb(0, -1, '◀', 'Left in the picture (turret)')}<button class="btn jog step" data-stepcycle="1" aria-label="Step size, now ${S.jogStep}: tap for fine, mid or coarse">${stepName()}</button>${jb(0, 1, '▶', 'Right in the picture (turret)')}
           <span></span>${tipBtn(sv, 'y', -1, '▼', 'Down in the picture')}<span></span>
         </div>
         ${sv[2] ? `<div class="ov-finger" role="group" aria-label="Finger"><div class="lp"><button class="btn lift" data-tip="${esc(d.host)}" data-ax="x" data-dir="-1" aria-label="Lift the finger away from the panel, one step">Lift</button>
@@ -1174,7 +1179,8 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       </div>
       <div class="fw-ctl">
         <div class="frame"><h3>Position</h3>
-        <p class="note cross-note">Arrows on the photo move as the picture does; hold a press to keep pressing. Step: ${S.jogStep === JOG_STEPS[0] ? 'fine' : S.jogStep === JOG_STEPS[1] ? 'mid' : 'coarse'} (${stepTxt}).${M ? ' Roll and Reach run while held.' : ''}</p>
+        <label class="step-slider"><span>Step</span><input type="range" min="1" max="15" step="1" value="${S.jogStep}" data-stepslider aria-label="Step size"><output data-stepout data-m="${M ? 1 : 0}">${stepTxt}</output></label>
+        <p class="note cross-note">Arrows on the photo move as the picture does; hold a press to keep pressing.${M ? ' Turret arrows: a short tap moves one step, holding keeps it turning. Roll and Reach run while held.' : ''}</p>
         <p class="jread" data-jread="${esc(d.host)}">${jread}</p>
         </div>
         ${M || sv[3] ? `<div class="frame"><h3>${M ? 'Roll and reach' : 'Roll'}</h3><div class="jrow">${M ? `<span>Roll</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>
@@ -1587,17 +1593,25 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         const xj = S.devices.find(y => y.id === b.dataset.jog); let rep = null, held = false;
         const send = val => jpub(xj.host, `j/number/j${(xj.servo || 1)}_run/command`, val);
         const stop = () => { if (!rep) return; clearInterval(rep); rep = null; holdLock = Math.max(0, holdLock - 1); send(0); b.classList.remove('held'); };
+        let tapT = null;
         b.addEventListener('pointerdown', ev => { if (!xj) return;
           if (!motor(xj.host)) { toast('J' + (xj.servo || 1) + ': no joint angles from the annex yet, so the arrow cannot drive it'); return; }
           ev.preventDefault(); held = true;
-          try { b.setPointerCapture(ev.pointerId); } catch (e) {} if (rep) return;
-          const val = Math.round(60 * ovrGet(xj.host) / 100) * +b.dataset.dir;
-          if (send(val)) { holdLock++; b.classList.add('held'); rep = setInterval(() => send(val), 400); toast(`J${xj.servo || 1} turning while held (${val}) · build 27-12b`); } });
-        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(e => b.addEventListener(e, stop));
+          try { b.setPointerCapture(ev.pointerId); } catch (e) {} if (rep || tapT) return;
+          b.classList.add('held'); holdLock++;           // no redraw while the finger is down: it would orphan the press
+          // Held past 0.3 s: run while held. Released earlier: one step (see the release handler).
+          tapT = setTimeout(() => { tapT = null; if (!b.isConnected) { holdLock = Math.max(0, holdLock - 1); return; }
+            const val = Math.round(60 * ovrGet(xj.host) / 100) * +b.dataset.dir;
+            if (send(val)) rep = setInterval(() => { if (!b.isConnected) return stop(); send(val); }, 400);
+            else { b.classList.remove('held'); holdLock = Math.max(0, holdLock - 1); } }, 300); });
+        const release = () => { if (tapT) { clearTimeout(tapT); tapT = null; b.classList.remove('held'); holdLock = Math.max(0, holdLock - 1);
+            const k = (xj.servo || 1) - 1; jGo(xj.host, k, jTarget(xj.host, k) + (+b.dataset.dir) * degStep()); redrawSoon(); return; }
+          stop(); };
+        ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(e => b.addEventListener(e, release));
         b.onclick = () => {
         if (held) { held = false; return; }                // a motor joint already ran while held
         const x = S.devices.find(y => y.id === b.dataset.jog); if (!x) return;
-        if (motor(x.host)) { const k = (x.servo || 1) - 1; jGo(x.host, k, jTarget(x.host, k) + (+b.dataset.dir) * DEG_STEP[S.jogStep]); redrawSoon(); return; }
+        if (motor(x.host)) { const k = (x.servo || 1) - 1; jGo(x.host, k, jTarget(x.host, k) + (+b.dataset.dir) * degStep()); redrawSoon(); return; }
         const nv = Math.max(-100, Math.min(100, Math.round((S.angle[x.id] ?? 0) + (+b.dataset.dir) * S.jogStep)));
         S.angle[x.id] = nv; clearTimeout(jt[x.id]); jt[x.id] = setTimeout(() => setAngle(x, nv), 120);
         const r = v.querySelector(`[data-jread="${CSS.escape(x.host)}"]`);
@@ -1612,7 +1626,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         const [x, y] = armFk(S.angle[sv[1].id] ?? 0, S.angle[sv[2].id] ?? 0); const [n2, n3] = armIk(x + dx, y + dy);
         [[sv[1], n2], [sv[2], n3]].forEach(([s2, val]) => { S.angle[s2.id] = val; clearTimeout(jt[s2.id]); if (now) setAngle(s2, val); else jt[s2.id] = setTimeout(() => setAngle(s2, val), 120); });
         showRead(host); };
-      v.querySelectorAll('[data-tip]').forEach(b => b.onclick = () => { const mm = STEP_MM[S.jogStep] * (+b.dataset.dir);
+      v.querySelectorAll('[data-tip]').forEach(b => b.onclick = () => { const mm = mmStep() * (+b.dataset.dir);
         moveTip(b.dataset.tip, b.dataset.ax === 'x' ? mm : 0, b.dataset.ax === 'y' ? mm : 0); });
       // Presses are live: the finger goes to the press depth on touch, stays pressed while the button is held,
       // and comes back on release. A short tap (under 0.25 s) still makes one full press. Auto-release after 15 s.
@@ -1647,7 +1661,12 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         b.addEventListener('keyup', ev => { if (ev.key === ' ' || ev.key === 'Enter') up(); });
         b.addEventListener('contextmenu', ev => ev.preventDefault());
       });
-      v.querySelectorAll('[data-stepcycle]').forEach(b => b.onclick = () => { S.jogStep = JOG_STEPS[(JOG_STEPS.indexOf(S.jogStep) + 1) % JOG_STEPS.length]; store.set('jogStep', S.jogStep); render(); });
+      v.querySelectorAll('[data-stepcycle]').forEach(b => b.onclick = () => { const i = JOG_STEPS.findIndex(x => x > S.jogStep); S.jogStep = JOG_STEPS[i < 0 ? 0 : i]; store.set('jogStep', S.jogStep); render(); });
+      v.querySelectorAll('[data-stepslider]').forEach(el => {
+        el.oninput = () => { S.jogStep = +el.value; store.set('jogStep', S.jogStep);
+          v.querySelectorAll('[data-stepout]').forEach(o => o.textContent = o.dataset.m === '1' ? `${degStep()}° turret, ${mmStep()} mm tip` : `${mmStep()} mm`);
+          v.querySelectorAll('[data-stepcycle]').forEach(b => b.textContent = stepName()); };
+        el.onchange = () => redrawSoon(); });
       // Fingertip roll (endless servo): turns while held, stops on release.
       v.querySelectorAll('[data-roll2]').forEach(b => {
         const x = S.devices.find(y => y.id === b.dataset.roll2); if (!x) return;
