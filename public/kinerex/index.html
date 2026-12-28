@@ -221,7 +221,11 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 /* controls laid over the bottom of the photo, see-through */
 .ctl-ov { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; pointer-events: none; }
 .ctl-ov > * { pointer-events: auto; }
-.ctl-ov .cross { width: 150px; max-width: 34%; margin: 0; gap: 5px; }
+.ctl-ov .ov-left { width: 150px; max-width: 34%; display: flex; flex-direction: column; gap: 5px; }
+.ctl-ov .cross { width: 100%; margin: 0; gap: 5px; }
+.ctl-ov .ov-step { display: flex; align-items: center; gap: 6px; padding: 3px 7px; border-radius: 8px; background: rgba(16, 20, 24, .34); border: 1px solid rgba(255, 255, 255, .55); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); color: #fff; font-size: .72rem; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.ctl-ov .ov-step input { flex: 1; min-width: 0; accent-color: #fff; }
+.ctl-ov .ov-step output { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ctl-ov .ov-finger { width: 270px; max-width: 58%; }
 .ctl-ov .lp { max-width: none; flex-direction: row; flex-wrap: wrap; gap: 5px; }
 .ctl-ov .lp > .btn { flex: 1 1 40%; min-height: 36px; }
@@ -1158,10 +1162,13 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         <section class="photo" aria-label="Photo from the eye of ${esc(d.name)}">${ph ? `<img src="${esc(ph)}" alt="Latest photo from ${esc(d.name)}">` : '<div class="empty">No photo yet. Tap Photo.</div>'}
           <div class="cap"><span>${esc(d.name)} · EYE</span><span>${esc(lastPhoto[d.host + '_t'] || '')}</span></div>
           ${ovOn ? `<div class="ctl-ov">
+        <div class="ov-left">
         <div class="cross ov-cross" role="group" aria-label="Move the finger">
           <span></span>${tipBtn(sv, 'y', 1, '▲', 'Up in the picture')}<span></span>
           ${jb(0, -1, '◀', 'Left in the picture (turret)')}<button class="btn jog step" data-stepcycle="1" aria-label="Step size, now ${S.jogStep}: tap for fine, mid or coarse">${stepName()}</button>${jb(0, 1, '▶', 'Right in the picture (turret)')}
           <span></span>${tipBtn(sv, 'y', -1, '▼', 'Down in the picture')}<span></span>
+        </div>
+        ${M ? `<label class="ov-step" title="Turret speed: far left creeps, far right is full speed"><input type="range" min="1" max="15" step="1" value="${S.jogStep}" data-stepslider aria-label="Turret speed"><output data-stepout data-short="1">${turretTxt()}</output></label>` : ''}
         </div>
         ${sv[2] ? `<div class="ov-finger" role="group" aria-label="Finger"><div class="lp"><button class="btn lift" data-tip="${esc(d.host)}" data-ax="x" data-dir="-1" aria-label="Lift the finger away from the panel, one step">Lift</button>
           <button class="btn lower" data-tip="${esc(d.host)}" data-ax="x" data-dir="1" aria-label="Lower the finger toward the panel, one step">Lower</button>
@@ -1669,7 +1676,8 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       v.querySelectorAll('[data-stepcycle]').forEach(b => b.onclick = () => { const i = JOG_STEPS.findIndex(x => x > S.jogStep); S.jogStep = JOG_STEPS[i < 0 ? 0 : i]; store.set('jogStep', S.jogStep); render(); });
       v.querySelectorAll('[data-stepslider]').forEach(el => {
         el.oninput = () => { S.jogStep = +el.value; store.set('jogStep', S.jogStep);
-          v.querySelectorAll('[data-stepout]').forEach(o => o.textContent = o.dataset.m === '1' ? `${turretTxt()}, tip ${mmStep()} mm` : `${mmStep()} mm`);
+          v.querySelectorAll('[data-stepslider]').forEach(o => { if (o !== el) o.value = el.value; });
+          v.querySelectorAll('[data-stepout]').forEach(o => o.textContent = o.dataset.short ? turretTxt() : o.dataset.m === '1' ? `${turretTxt()}, tip ${mmStep()} mm` : `${mmStep()} mm`);
           v.querySelectorAll('[data-stepcycle]').forEach(b => b.textContent = stepName()); };
         el.onchange = () => redrawSoon(); });
       // Fingertip roll (endless servo): turns while held, stops on release.
