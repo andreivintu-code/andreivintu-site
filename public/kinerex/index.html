@@ -345,6 +345,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
 .tm-hit { border: 2px solid #ffcc33; box-shadow: 0 0 0 2px rgba(0,0,0,.5); animation: tmhit 2.5s ease-out forwards; }
 @keyframes tmhit { to { opacity: 0; transform: scale(1.6); } }
 .photo .ov-toggle { z-index: 2; } .photo .ctl-ov { z-index: 2; }
+.tm-layer.holding { outline: 3px solid #ffcc33; outline-offset: -3px; }
 </style>
 
 <div class="app">
@@ -1783,11 +1784,34 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
       v.querySelectorAll('[data-tmtoggle]').forEach(b => b.onclick = () => { const h = b.dataset.tmtoggle; TM.on[h] = !TM.on[h]; TM.setPt[h] = false;
         if (TM.on[h]) toast('Tap to move: tap the photo where the finger should go. First time: Set fingertip.'); render(); });
       v.querySelectorAll('[data-tmset]').forEach(b => b.onclick = () => { const h = b.dataset.tmset; TM.setPt[h] = true; render(); });
-      v.querySelectorAll('[data-tmlayer]').forEach(el => el.onclick = ev => { const h = el.dataset.tmlayer, r = el.getBoundingClientRect();
-        const fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;
-        if (TM.setPt[h]) { tmSet(h + '.x', fx); tmSet(h + '.y', fy); TM.setPt[h] = false; toast('Fingertip marked'); render(); return; }
-        const m = document.createElement('span'); m.className = 'tm-hit'; m.style.left = fx * 100 + '%'; m.style.top = fy * 100 + '%'; el.appendChild(m); setTimeout(() => m.remove(), 2500);
-        tmGo(h, fx, fy); });
+      // Tap: one timed move toward the spot. Press and hold: the finger keeps heading toward the spot (drag to steer)
+      // until you let go, with a fresh photo every 1.5 s so you can see when it is there.
+      v.querySelectorAll('[data-tmlayer]').forEach(el => {
+        const h = el.dataset.tmlayer; let holdT = null, rep = null, shotT = null, cur = null, down = false;
+        const frac = ev => { const r = el.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height]; };
+        const snap = () => { const d = S.devices.find(x => x.host === h && !(x.servo > 1)); const b = d && document.querySelector(`[data-snap="${CSS.escape(d.id)}"]`); if (b) b.click(); };
+        const drive = () => { if (!cur) return;
+          if (!el.isConnected) { clearInterval(rep); clearInterval(shotT); rep = shotT = null; down = false; holdLock = Math.max(0, holdLock - 1);
+            jpub(h, 'j/number/j1_run/command', 0); jpub(h, 'j/number/j2_run/command', 0); return; }   // view was redrawn: stop safely
+          const [px, py] = tmPt(h), dx = cur[0] - px, dy = cur[1] - py;
+          const v1 = Math.abs(dx) < 0.03 ? 0 : Math.max(1, Math.round(60 * ovrGet(h) / 100 * turretShare())) * (dx > 0 ? 1 : -1);
+          const v2 = Math.abs(dy) < 0.03 ? 0 : Math.max(1, Math.round(60 * ovrGet(h) / 100)) * (dy < 0 ? 1 : -1);
+          jpub(h, 'j/number/j1_run/command', v1); jpub(h, 'j/number/j2_run/command', v2); };
+        const mark = f => { const m = document.createElement('span'); m.className = 'tm-hit'; m.style.left = f[0] * 100 + '%'; m.style.top = f[1] * 100 + '%'; el.appendChild(m); setTimeout(() => m.remove(), 2500); };
+        el.addEventListener('pointerdown', ev => { ev.preventDefault(); try { el.setPointerCapture(ev.pointerId); } catch (e) {}
+          cur = frac(ev); down = true;
+          if (TM.setPt[h]) return;
+          holdLock++;
+          holdT = setTimeout(() => { holdT = null; if (!down) return; el.classList.add('holding'); drive(); rep = setInterval(drive, 400); shotT = setInterval(snap, 1500); }, 300); });
+        el.addEventListener('pointermove', ev => { if (down && rep) cur = frac(ev); });
+        const up = ev => { if (!down) return; down = false; const f = ev && ev.clientX != null ? frac(ev) : cur;
+          if (TM.setPt[h]) { tmSet(h + '.x', f[0]); tmSet(h + '.y', f[1]); TM.setPt[h] = false; toast('Fingertip marked'); render(); return; }
+          holdLock = Math.max(0, holdLock - 1);
+          if (holdT) { clearTimeout(holdT); holdT = null; mark(f); tmGo(h, f[0], f[1]); return; }     // a tap
+          clearInterval(rep); clearInterval(shotT); rep = shotT = null; el.classList.remove('holding');
+          jpub(h, 'j/number/j1_run/command', 0); jpub(h, 'j/number/j2_run/command', 0); setTimeout(snap, 400); };
+        el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+      });
       v.querySelectorAll('[data-ovtoggle]').forEach(b => b.onclick = () => { try { localStorage.setItem('kinerex.ovHide', ovShown() ? '1' : '0'); } catch (e) {} render(); });
       // Save: the camera JPEG itself, so the on-screen controls are never in it.
       v.querySelectorAll('[data-savephoto]').forEach(b => b.onclick = () => { const h = b.dataset.savephoto, url = lastPhoto[h]; if (!url) return;
