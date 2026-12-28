@@ -328,6 +328,9 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   .magtab td.ok { color: #2e7d4f; font-weight: 700; }
   .magtab td.bad { color: var(--warn, #b4462b); font-weight: 700; }
 .step-slider{display:flex;align-items:center;gap:.6rem;margin:.6rem 0 .2rem;font-size:.85rem}.step-slider input{flex:1;accent-color:currentColor}.step-slider output{min-width:9.5em;text-align:right;font-variant-numeric:tabular-nums;color:var(--muted,#666)}
+.fw-under { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; align-items: start; }
+.fw-under > .frame { margin: 0; }
+@media (max-width: 640px) { .fw-under { grid-template-columns: 1fr; } }
 </style>
 
 <div class="app">
@@ -1176,6 +1179,16 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           </div>` : ''}
           <button class="ov-toggle" data-ovtoggle="1" aria-pressed="${ovOn}" title="${ovOn ? 'Hide the controls on the photo' : 'Show the controls on the photo'}">${ovOn ? 'Hide controls' : 'Show controls'}</button></section>
         ${darkNote(d)}
+        <div class="fw-under">
+        <div class="frame"><h3>Position</h3>
+        ${ovOn ? '' : `<label class="step-slider"><span>Step</span><input type="range" min="1" max="15" step="1" value="${S.jogStep}" data-stepslider aria-label="Step size"><output data-stepout data-m="${M ? 1 : 0}">${stepTxt}</output></label>`}
+        <p class="note cross-note">Arrows on the photo move as the picture does; hold a press to keep pressing.${M ? ' Turret arrows: a tap nudges, holding keeps it turning; the slider sets how fast (far left = slow creep). Roll and Reach run while held.' : ''}</p>
+        <p class="jread" data-jread="${esc(d.host)}">${jread}</p>
+        </div>
+        ${M || sv[3] ? `<div class="frame"><h3>${M ? 'Roll and reach' : 'Roll'}</h3><div class="jrow">${M ? `<span>Roll</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>
+          <span>Reach</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="-1" aria-label="Telescope in, hold">In</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="1" aria-label="Telescope out, hold">Out</button>`
+          : sv[3] ? `<span>Roll</span><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>` : ''}</div></div>` : ''}
+        </div>
       </div>
       <div class="fw-fn frame" aria-label="Functions">
         <div class="fw-head"><button class="linkname" data-open="${esc(d.id)}" aria-label="Details for ${esc(d.name)}">Details ›</button><span class="panel-head">${batt(st)}${pill(st)}</span></div>
@@ -1188,14 +1201,6 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         ${dialHtml(d.host)}
       </div>
       <div class="fw-ctl">
-        <div class="frame"><h3>Position</h3>
-        <label class="step-slider"><span>Step</span><input type="range" min="1" max="15" step="1" value="${S.jogStep}" data-stepslider aria-label="Step size"><output data-stepout data-m="${M ? 1 : 0}">${stepTxt}</output></label>
-        <p class="note cross-note">Arrows on the photo move as the picture does; hold a press to keep pressing.${M ? ' Turret arrows: a tap nudges, holding keeps it turning; the slider sets how fast (far left = slow creep). Roll and Reach run while held.' : ''}</p>
-        <p class="jread" data-jread="${esc(d.host)}">${jread}</p>
-        </div>
-        ${M || sv[3] ? `<div class="frame"><h3>${M ? 'Roll and reach' : 'Roll'}</h3><div class="jrow">${M ? `<span>Roll</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="j4_run" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>
-          <span>Reach</span><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="-1" aria-label="Telescope in, hold">In</button><button class="btn jog small" data-hrun="${esc(d.host)}" data-num="telescope_run" data-dir="1" aria-label="Telescope out, hold">Out</button>`
-          : sv[3] ? `<span>Roll</span><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="-1" aria-label="Roll fingertip left, hold">⟲</button><button class="btn jog small" data-roll2="${esc(sv[3].id)}" data-dir="1" aria-label="Roll fingertip right, hold">⟳</button>` : ''}</div></div>` : ''}
         <div class="fw-pos frame"><h3>Saved positions</h3>
           ${pos ? `<div class="poslist">${pos}</div>` : '<p class="note">None yet. Move the finger to a button, then Teach.</p>'}
         </div>
