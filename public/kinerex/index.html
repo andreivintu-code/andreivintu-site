@@ -1764,8 +1764,9 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         const val = Math.max(-100, Math.min(100, Math.round((S.angle[sv[1].id] ?? 0) + mm / Math.max(20, Math.hypot(x, y)) * 180 / Math.PI / ARM.DEG)));
         S.angle[sv[1].id] = val; clearTimeout(jt[sv[1].id]); if (now) setAngle(sv[1], val); else jt[sv[1].id] = setTimeout(() => setAngle(sv[1], val), 120);
         showRead(host); };
+      // Lift / Lower: J2 only (the pressing joint); J3 stays where it is.
       v.querySelectorAll('[data-tip]').forEach(b => b.onclick = () => { const mm = mmStep() * (+b.dataset.dir);
-        moveTip(b.dataset.tip, b.dataset.ax === 'x' ? mm : 0, b.dataset.ax === 'y' ? mm : 0); });
+        if (b.dataset.ax === 'x') pressJ2(b.dataset.tip, mm, true); else moveTip(b.dataset.tip, 0, mm); });
       // Presses are live: the finger goes to the press depth on touch, stays pressed while the button is held,
       // and comes back on release. A short tap (under 0.25 s) still makes one full press. Auto-release after 15 s.
       v.querySelectorAll('[data-pressfw]').forEach(b => {
