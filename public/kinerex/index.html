@@ -1756,6 +1756,14 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         const [x, y] = armFk(S.angle[sv[1].id] ?? 0, S.angle[sv[2].id] ?? 0); const [n2, n3] = armIk(x + dx, y + dy);
         [[sv[1], n2], [sv[2], n3]].forEach(([s2, val]) => { S.angle[s2.id] = val; clearTimeout(jt[s2.id]); if (now) setAngle(s2, val); else jt[s2.id] = setTimeout(() => setAngle(s2, val), 120); });
         showRead(host); };
+      // Press with J2 only (the strongest joint): turn J2 down by the angle that moves the fingertip mm, J3 stays as it is.
+      const pressJ2 = (host, mm, now) => { const sv = fingerOf(host); if (!sv[1]) return;
+        if (motor(host)) { const a2 = jTarget(host, 1), [x, y] = jFk(a2, jTarget(host, 2));
+          jGo(host, 1, a2 - mm / Math.max(20, Math.hypot(x, y)) * 180 / Math.PI); redrawSoon(); return; }
+        const [x, y] = armFk(S.angle[sv[1].id] ?? 0, S.angle[sv[2].id] ?? 0);
+        const val = Math.max(-100, Math.min(100, Math.round((S.angle[sv[1].id] ?? 0) + mm / Math.max(20, Math.hypot(x, y)) * 180 / Math.PI / ARM.DEG)));
+        S.angle[sv[1].id] = val; clearTimeout(jt[sv[1].id]); if (now) setAngle(sv[1], val); else jt[sv[1].id] = setTimeout(() => setAngle(sv[1], val), 120);
+        showRead(host); };
       v.querySelectorAll('[data-tip]').forEach(b => b.onclick = () => { const mm = mmStep() * (+b.dataset.dir);
         moveTip(b.dataset.tip, b.dataset.ax === 'x' ? mm : 0, b.dataset.ax === 'y' ? mm : 0); });
       // Presses are live: the finger goes to the press depth on touch, stays pressed while the button is held,
@@ -1770,8 +1778,8 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           st = { M, t0: Date.now(), keep: M ? [jAngle(host, 1), jAngle(host, 2)] : [S.angle[sv[1].id] ?? 0, S.angle[sv[2].id] ?? 0], result: null };
           b.classList.add('held'); b.setAttribute('aria-pressed', 'true'); holdLock++;
           st.timer = setTimeout(() => up(), 15000);
-          moveTip(host, +b.dataset.mm, 0, !M);
-          if (M) { const mine = st; Promise.all([jWait(host, 1, 4000), jWait(host, 2, 4000)]).then(r => { mine.result = r.find(x => x !== 'arrived') || 'arrived'; }); }
+          pressJ2(host, +b.dataset.mm, !M);
+          if (M) { const mine = st; Promise.all([jWait(host, 1, 4000)]).then(r => { mine.result = r.find(x => x !== 'arrived') || 'arrived'; }); }
         };
         const up = async () => {
           if (!st) return; const s0 = st; st = null; clearTimeout(s0.timer); holdLock = Math.max(0, holdLock - 1);
@@ -1779,8 +1787,8 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           const held = Date.now() - s0.t0;
           if (held < 250) await sleep(s0.M ? 600 : 300);   // tap: let it reach the button first
           const sv = fingerOf(host);
-          if (s0.M) { jGo(host, 1, s0.keep[0]); jGo(host, 2, s0.keep[1]); redrawSoon(); }
-          else { S.angle[sv[1].id] = s0.keep[0]; S.angle[sv[2].id] = s0.keep[1]; await setAngle(sv[1], s0.keep[0]); await setAngle(sv[2], s0.keep[1]); showRead(host); }
+          if (s0.M) { jGo(host, 1, s0.keep[0]); redrawSoon(); }
+          else { S.angle[sv[1].id] = s0.keep[0]; await setAngle(sv[1], s0.keep[0]); showRead(host); }
           const bad = s0.result && s0.result !== 'arrived' ? s0.result : null;
           toast(label + (bad === 'stalled' ? ' press: touched before full depth' : bad ? ' press: ' + bad : ` press, held ${(Math.max(held, 250) / 1000).toFixed(1)} s`));
           addLog({ what: host + ': ' + label + ' press ' + (Math.max(held, 250) / 1000).toFixed(1) + ' s', result: bad && bad !== 'stalled' ? bad : 'ok' });
