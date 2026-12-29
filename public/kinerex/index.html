@@ -1779,13 +1779,16 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           b.classList.add('held'); b.setAttribute('aria-pressed', 'true'); holdLock++;
           st.timer = setTimeout(() => up(), 15000);
           pressJ2(host, +b.dataset.mm, !M);
-          if (M) { const mine = st; Promise.all([jWait(host, 1, 4000)]).then(r => { mine.result = r.find(x => x !== 'arrived') || 'arrived'; }); }
+          if (M) { const mine = st; mine.arrive = jWait(host, 1, 4000).then(r => { mine.result = r; }); }
         };
         const up = async () => {
           if (!st) return; const s0 = st; st = null; clearTimeout(s0.timer); holdLock = Math.max(0, holdLock - 1);
           b.classList.remove('held'); b.setAttribute('aria-pressed', 'false');
           const held = Date.now() - s0.t0;
-          if (held < 250) await sleep(s0.M ? 600 : 300);   // tap: let it reach the button first
+          // Always a full press: reach the press depth (or give up after 4 s), stay there at least the press's
+          // hold time, then go back to the start position.
+          if (s0.M && s0.arrive) await Promise.race([s0.arrive, sleep(4000)]); else if (held < 250) await sleep(300);
+          const hold = +b.dataset.hold || 300; if (Date.now() - s0.t0 < hold) await sleep(hold);
           const sv = fingerOf(host);
           if (s0.M) { jGo(host, 1, s0.keep[0]); redrawSoon(); }
           else { S.angle[sv[1].id] = s0.keep[0]; await setAngle(sv[1], s0.keep[0]); showRead(host); }
