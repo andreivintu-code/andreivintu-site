@@ -1758,8 +1758,12 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         showRead(host); };
       // Press with J2 only (the strongest joint): turn J2 down by the angle that moves the fingertip mm, J3 stays as it is.
       const pressJ2 = (host, mm, now) => { const sv = fingerOf(host); if (!sv[1]) return;
-        if (motor(host)) { const a2 = jTarget(host, 1), [x, y] = jFk(a2, jTarget(host, 2));
-          jGo(host, 1, a2 - mm / Math.max(20, Math.hypot(x, y)) * 180 / Math.PI); redrawSoon(); return; }
+        if (motor(host)) { const a2 = jAngle(host, 1), [x, y] = jFk(a2, jAngle(host, 2));   // from where J2 really is
+          const want = a2 - mm / Math.max(20, Math.hypot(x, y)) * 180 / Math.PI;
+          const lm = (JOINT[host] && JOINT[host].lim ? JOINT[host].lim[1] : null) || [null, null];
+          if (lm[0] != null && want < lm[0] - 0.5) { toast(`J2 is at its lower limit (${lm[0]}°): lower it in Advanced joint setup → Limits`); return false; }
+          if (lm[1] != null && want > lm[1] + 0.5) { toast(`J2 is at its upper limit (${lm[1]}°)`); return false; }
+          jGo(host, 1, want); redrawSoon(); return true; }
         const [x, y] = armFk(S.angle[sv[1].id] ?? 0, S.angle[sv[2].id] ?? 0);
         const val = Math.max(-100, Math.min(100, Math.round((S.angle[sv[1].id] ?? 0) + mm / Math.max(20, Math.hypot(x, y)) * 180 / Math.PI / ARM.DEG)));
         S.angle[sv[1].id] = val; clearTimeout(jt[sv[1].id]); if (now) setAngle(sv[1], val); else jt[sv[1].id] = setTimeout(() => setAngle(sv[1], val), 120);
@@ -1779,7 +1783,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
           st = { M, t0: Date.now(), keep: M ? [jAngle(host, 1), jAngle(host, 2)] : [S.angle[sv[1].id] ?? 0, S.angle[sv[2].id] ?? 0], result: null };
           b.classList.add('held'); b.setAttribute('aria-pressed', 'true'); holdLock++;
           st.timer = setTimeout(() => up(), 15000);
-          pressJ2(host, +b.dataset.mm, !M);
+          if (pressJ2(host, +b.dataset.mm, !M) === false) { clearTimeout(st.timer); st = null; holdLock = Math.max(0, holdLock - 1); b.classList.remove('held'); b.setAttribute('aria-pressed', 'false'); return; }
           if (M) { const mine = st; mine.arrive = jWait(host, 1, 4000).then(r => { mine.result = r; }); }
         };
         const up = async () => {
