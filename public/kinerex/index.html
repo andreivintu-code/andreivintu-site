@@ -706,6 +706,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     { const L = /^j([123])_(min|max)$/.exec(key || '');
       if (kind === 'number' && L) { const v = parseFloat(msg); if (isFinite(v)) { J.lim = J.lim || [[null, null], [null, null], [null, null]]; J.lim[+L[1] - 1][L[2] === 'min' ? 0 : 1] = v; } return true; } }
     if (kind === 'number' && key === 'speed_override') { const v = parseFloat(msg); if (isFinite(v) && !ovrDrag) { OVR[h] = v; ovrStore(h); document.querySelectorAll(`[data-dial="${CSS.escape(h)}"]`).forEach(el => dialPaint(el, v)); } return false; }
+    if (kind === 'text_sensor' && key === 'demo') { demoState(h, msg); return true; }
     if (!m) return false;
     const k = +m[1] - 1;
     if (m[2] === 'magnet') { const was = J.mag[k]; J.mag[k] = msg; if (was && msg !== was && msg !== 'OK') toast(`J${k + 1} magnet: ${msg}`); return true; }
@@ -970,30 +971,35 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
   const demoSave = c => { try { localStorage.setItem('kinerex.demo', JSON.stringify(c)); } catch (e) {} };
   const demoRunCmd = (h, k, val) => k === 'j4' ? jpub(h, 'number/j4_run/command', val) : k === 'tel' ? jpub(h, 'number/telescope_run/command', val) : jpub(h, `j/number/${k}_run/command`, val);
   const demoAllStop = h => DEMO_J.forEach(([k]) => demoRunCmd(h, k, 0));
-  async function demoStart(h) {
+  // The demo now runs on the joints controller (C3) itself, so it keeps going with the app closed or in the background.
+  // The app only sends the settings and Start/Stop; progress comes back as the C3's "Demo" text ("cycle 3 / 20 · J2 +").
+  function demoStart(h) {
     if (DEMO.run) return; const c = demoCfg(); const st = S.status[h] || {};
-    Object.assign(DEMO, { run: true, cycle: 0, t0: Date.now(), b0: st.bat ?? null, v0: st.volt ?? null, step: '', log: [], host: h, cfg: c });
+    const d = DEMO_J.map(([k]) => [c.j[k].on ? 1 : 0, c.j[k].t, Math.max(1, Math.round(60 * ovrGet(h) / 100 * (k === 'j1' ? turretShare() : 1)))]);
+    if (!jpub(h, 'j/cfg', JSON.stringify({ demo: 'start', cycles: c.cycles, pause: c.pause, d }))) return;
+    Object.assign(DEMO, { run: true, cycle: 0, t0: Date.now(), b0: st.bat ?? null, v0: st.volt ?? null, step: 'starting…', log: [], host: h, cfg: c, seen: false });
     feed(h, `demo start: ${c.cycles} cycles, battery ${st.volt != null ? st.volt.toFixed(2) + ' V' : '?'} ${st.bat != null ? Math.round(st.bat) + ' %' : ''}`, 'good'); redrawSoon();
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
-    // One move: hold-to-run for t seconds, repeated every 0.4 s like a held button, then 0.
-    const move = async (k, dir, t) => { const v = Math.max(1, Math.round(60 * ovrGet(h) / 100 * (k === 'j1' ? turretShare() : 1))) * dir;
-      const end = Date.now() + t * 1000; while (DEMO.run && Date.now() < end) { demoRunCmd(h, k, v); await sleep(Math.min(400, end - Date.now())); }
-      demoRunCmd(h, k, 0); if (DEMO.run) await sleep(c.pause * 1000); };
-    try {
-      for (let n = 1; n <= c.cycles && DEMO.run; n++) {
-        DEMO.cycle = n;
-        for (const [k, name] of DEMO_J) { if (!c.j[k].on || !DEMO.run) continue;
-          DEMO.step = `${name} +`; redrawSoon(); await move(k, 1, c.j[k].t);
-          DEMO.step = `${name} −`; redrawSoon(); await move(k, -1, c.j[k].t); }
-        const s2 = S.status[h] || {}; DEMO.log.push([n, Date.now(), s2.bat ?? null, s2.volt ?? null]); redrawSoon();
-      }
-    } finally {
-      const done = DEMO.run; DEMO.run = false; DEMO.step = ''; demoAllStop(h);
-      const s2 = S.status[h] || {}; const min = (Date.now() - DEMO.t0) / 60000;
-      feed(h, `demo ${done ? 'finished' : 'stopped'} after ${DEMO.cycle} cycles, ${min.toFixed(1)} min, battery ${s2.volt != null ? s2.volt.toFixed(2) + ' V' : '?'} ${s2.bat != null ? Math.round(s2.bat) + ' %' : ''}`, done ? 'good' : 'warn');
-      toast(`Demo ${done ? 'finished' : 'stopped'}: ${DEMO.cycle} cycles`); redrawSoon();
-    }
+    setTimeout(() => { if (DEMO.run && !DEMO.seen) { DEMO.run = false; DEMO.step = ''; toast('No answer from the joints controller: flash kinerex-joints-c3 with the demo version'); redrawSoon(); } }, 4000);
   }
+  function demoStop(h) { jpub(h, 'j/cfg', JSON.stringify({ demo: 'stop' })); }
+  function demoState(h, msg) {                             // the C3's "Demo" text
+    const st = S.status[h] || {}; let m;
+    if ((m = /^cycle (\d+) \/ (\d+) · (.+)$/.exec(msg))) {
+      const n = +m[1];
+      if (!DEMO.run) Object.assign(DEMO, { run: true, t0: DEMO.t0 && DEMO.host === h ? DEMO.t0 : Date.now(), b0: DEMO.host === h ? DEMO.b0 ?? st.bat ?? null : st.bat ?? null, v0: DEMO.host === h ? DEMO.v0 ?? st.volt ?? null : st.volt ?? null, log: DEMO.host === h ? DEMO.log : [], host: h });
+      if (n > DEMO.cycle && DEMO.cycle > 0) DEMO.log.push([DEMO.cycle, Date.now(), st.bat ?? null, st.volt ?? null]);
+      Object.assign(DEMO, { seen: true, cycle: n, step: m[3].replace(' -', ' −').replace('Reach', 'Reach (telescope)'), cfg: Object.assign({}, DEMO.cfg || demoCfg(), { cycles: +m[2] }) });
+    } else if ((m = /^(finished: |stopped after )(\d+) cycles$/.exec(msg))) {
+      const was = DEMO.run, done = m[1].startsWith('finished'); DEMO.seen = true;
+      if (was) { if (+m[2] > 0) DEMO.log.push([+m[2], Date.now(), st.bat ?? null, st.volt ?? null]);
+        const min = (Date.now() - DEMO.t0) / 60000;
+        feed(h, `demo ${done ? 'finished' : 'stopped'} after ${m[2]} cycles, ${min.toFixed(1)} min, battery ${st.volt != null ? st.volt.toFixed(2) + ' V' : '?'} ${st.bat != null ? Math.round(st.bat) + ' %' : ''}`, done ? 'good' : 'warn');
+        toast(`Demo ${done ? 'finished' : 'stopped'}: ${m[2]} cycles`); }
+      Object.assign(DEMO, { run: false, step: '', cycle: +m[2] });
+    }
+    redrawSoon();
+  }
+
   function demoCard(d) {
     const h = d.host, c = demoCfg(), st = S.status[h] || {};
     const min = DEMO.t0 ? ((DEMO.run ? Date.now() : (DEMO.log.length ? DEMO.log[DEMO.log.length - 1][1] : Date.now())) - DEMO.t0) / 60000 : 0;
@@ -1003,7 +1009,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
     const rows = DEMO_J.map(([k, name]) => `<label class="demo-j"><input type="checkbox" data-demoon="${k}" ${c.j[k].on ? 'checked' : ''} ${DEMO.run ? 'disabled' : ''}><span>${name}</span>
         <input type="number" min="0.2" max="10" step="0.1" data-demot="${k}" value="${c.j[k].t}" ${DEMO.run ? 'disabled' : ''}> s each way</label>`).join('');
     return `<section class="card demo-card"><h2>Demo program</h2>
-      <p class="note">Each cycle runs every ticked joint forward, then back, for the set time (like holding its button), at the speed dial${c.j.j1.on ? ' (J1 also with the turret slider)' : ''}. J2 stops at its limits; the others go by time, so keep the times inside their range. Keep this page open while it runs.</p>
+      <p class="note">Each cycle runs every ticked joint forward, then back, for the set time (like holding its button), at the speed dial${c.j.j1.on ? ' (J1 also with the turret slider)' : ''}. J2 stops at its limits; the others go by time, so keep the times inside their range. It runs on the annex itself: you can close this page or put it in the background, and Stop works from any device.</p>
       <div class="demo-grid">${rows}</div>
       <div class="demo-row"><label>Pause <input type="number" min="0" max="10" step="0.1" data-demopause value="${c.pause}" ${DEMO.run ? 'disabled' : ''}> s</label>
         <label>Cycles <input type="number" min="1" max="10000" step="1" data-democycles value="${c.cycles}" ${DEMO.run ? 'disabled' : ''}></label>
@@ -1904,7 +1910,7 @@ nav.tabs .inner { max-width: 480px; margin: 0 auto; display: grid; grid-template
         v.querySelectorAll('[data-demopause]').forEach(el => el.onchange = () => { const x = parseFloat(el.value); if (isFinite(x) && x >= 0) upd(c => c.pause = Math.min(10, x)); });
         v.querySelectorAll('[data-democycles]').forEach(el => el.onchange = () => { const x = parseInt(el.value, 10); if (isFinite(x) && x >= 1) upd(c => c.cycles = Math.min(10000, x)); });
         v.querySelectorAll('[data-demostart]').forEach(b => b.onclick = () => demoStart(b.dataset.demostart));
-        v.querySelectorAll('[data-demostop]').forEach(b => b.onclick = () => { DEMO.run = false; demoAllStop(b.dataset.demostop); redrawSoon(); }); }
+        v.querySelectorAll('[data-demostop]').forEach(b => b.onclick = () => { demoStop(b.dataset.demostop); demoAllStop(b.dataset.demostop); }); }
       v.querySelectorAll('[data-tmcal]').forEach(el => el.onchange = () => { const x = parseFloat(el.value); if (isFinite(x) && x >= 100) tmSet(el.dataset.tmcal, x); });
       v.querySelectorAll('[data-lim]').forEach(el => el.onchange = () => limSend(el.dataset.lim, +el.dataset.k, el.dataset.w, parseFloat(el.value)));
       v.querySelectorAll('[data-limhere]').forEach(b => b.onclick = () => { const h = b.dataset.limhere, k = +b.dataset.k, J = JOINT[h];
